@@ -1,7 +1,12 @@
 tests
 supabase
 models
-data
 docs
+home
+start.js
+start-mac.command
+start-windows.bat
+my-data
+private
 *.md
 LICENSE

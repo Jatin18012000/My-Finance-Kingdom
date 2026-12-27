@@ -2,74 +2,117 @@
 
 # My Finance Kingdom
 
-**Your monthly budget as a living Indian fort.**<br>
+**Your money as a living Indian fort.**<br>
 Save, and your palace grows. Pay off an EMI, and its war camp burns down.
 
-<img src="docs/opening.webp" width="300" alt="Each digit of the PIN lights a lamp, the spiked gate opens, and the camera flies up to the palace">
+<img src="docs/opening.webp" width="300" alt="The first start: tap Sample entries, each digit of the PIN lights a lamp, the spiked gate opens, and the camera flies up to the palace">
 
-**[Look around in the sample kingdom](https://my-finance-kingdom.vercel.app)**<br>
-Type any four digits. The household in it is invented, and nothing you type is kept.
+### [▶ Open it now](https://my-finance-kingdom.vercel.app)
+
+Free. No account, nothing to install, no ads.<br>
+iPhone, iPad, Android, Mac and Windows.
 
 </div>
 
-A free budget app for iPhone, iPad, Android, Mac and Windows. You get your **own** copy: your own web address, your own database, your own login and PIN. Nobody else can open it, not even the people who made this project.
+Most budget apps are lists. This one is a place. Your salary, bills, EMIs, SIPs and savings become a 3D kingdom that you can fly through, and one look tells you how the month is going.
 
-<img src="docs/iphone.webp" alt="Four iPhone screens: the gate with the PIN, the kingdom with numbers over its buildings, the ring of gems that shows where the money went, and the treasure room">
+<img src="docs/iphone.webp" alt="Four iPhone screens: the first start, the kingdom with numbers over its buildings, the ring of gems that shows where the money went, and the treasure room">
 
 - **The kingdom is your money.** Clear sky in a good month, clouds when it gets tight, a storm when a quest is lost. The sun follows your real clock.
 - **EMIs are armies.** One war camp for each, with the months that are left. The longest loan is a dragon.
 - **Charts you want to look at.** Savings are towers of gold coins, spending is a ring of gems, everything you own is a treasure room.
-- **One line is enough.** Type `tea 20` or `petrol 500 card`, done. Nothing counts twice, not even card purchases.
+- **One line is enough.** Type `tea 20` or `petrol 500 card`, done. Nothing counts twice, not even what you buy with a credit card.
 - **Made for India.** Rupees and lakh, EMI, SIP, EPF, gold by weight and purity.
+
+## Start in one minute
+
+[Open it](https://my-finance-kingdom.vercel.app). The first time, it asks how you want to begin:
+
+| | |
+|---|---|
+| 🏰 **Sample entries** | An invented household, so everything is full of life at once. Look around, then press **Reset to zero** and begin with your own numbers |
+| 📗 **My Excel file** | [Our sheet](public/sheet/my-finance-sheet.xlsx), a list of your own, or a statement from your bank |
+| 📄 **My Google Sheet** | Paste its link. Change something in the sheet later, tap **Refresh my sheet**, done |
+| ✏️ **From zero** | Type everything yourself, little by little |
+
+Then you choose a PIN with 4 digits, and the gate opens. Changed your mind? **Menu**, **Settings**, **Your numbers** has all of these again, and **Reset to zero**.
+
+<img src="docs/start.webp" alt="Four iPhone screens: how to share a Google Sheet, what was found in a sheet, the settings for your numbers, and Reset to zero">
+
+## Three ways to use it
+
+All three are free and show the same kingdom. You can change later: a backup from one works in the others.
+
+| | Good for | Where your numbers are | It takes |
+|---|---|---|---|
+| **1. Just open it** | Most people | On your device, locked with your PIN | Nothing. [Open it](https://my-finance-kingdom.vercel.app) |
+| **2. On your own computer** | A laptop at home, and an iPad or a phone in the same Wi-Fi | In a folder on your computer | 5 minutes, [see below](#install-it-on-your-own-computer) |
+| **3. Your own private cloud** | The same numbers on all your devices, everywhere | In your own database | 20 minutes and three free accounts, [step by step](docs/CLOUD.md) |
+
+## Install it on your own computer
+
+You need [Node.js](https://nodejs.org) (take the one marked **LTS**) and [Git](https://git-scm.com/downloads). Then open a terminal, paste these three lines and press Enter:
+
+```bash
+git clone https://github.com/Jatin18012000/My-Finance-Kingdom.git
+cd My-Finance-Kingdom
+node start.js
+```
+
+Your browser opens by itself. That is all: no packages, no settings, and your numbers stay on your computer.
+
+| Later you type | To |
+|---|---|
+| `node start.js` | start it again |
+| `node start.js ipad` | open it on your iPad and phone too, in the same Wi-Fi |
+| `git pull` | get the newest version. Your numbers are kept apart and stay |
+
+**Never used a terminal, or no Git?** [The installation guide](docs/INSTALL.md) shows every click on a Mac, on Windows and on Linux, also with a double click instead of a terminal.
+
+## On iPad, iPhone and Android
+
+They have no terminal, and you do not need one. Open the [website](https://my-finance-kingdom.vercel.app) in Safari, press **Share**, then **Add to Home Screen**, and start it from there. On Android use Chrome and **Add to Home screen**. It fills the whole screen and feels like any other app. [More about this](docs/INSTALL.md#iphone-ipad-and-android).
 
 <img src="docs/mac.webp" alt="The kingdom on a Mac: the fort by the lake, with hills, a dragon and two war camps">
 
 All pictures show an invented household.
 
-## Get your own
-
-It costs nothing and takes about 20 minutes. You need no card and no code.
-
-### Let your AI do it
-
-Copy this to an AI you use. One that can work with files and accounts, such as Claude Code, does most of it by itself. A chat AI tells you where to click.
-
-```text
-Help me set up my own My Finance Kingdom, a free budget app that only I can open.
-The project is https://github.com/Jatin18012000/My-Finance-Kingdom
-Read the file AGENTS.md there first and follow it.
-I am not a programmer: ask me one question at a time and tell me exactly where to click.
-First help me put my own private copy online. Then help me fill in the budget sheet with my numbers.
-Keep my numbers, passwords and keys out of every public place.
-```
-
-### Or do it yourself
-
-1. **Database.** Make a free [Supabase](https://supabase.com/dashboard) project, paste [`supabase/setup.sql`](supabase/setup.sql) into its [SQL Editor](https://supabase.com/dashboard/project/_/sql/new) and press **Run**. The answer is your setup code.
-2. **App.** Press the button. It makes your private copy and asks for three values from Supabase.
-
-   [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FJatin18012000%2FMy-Finance-Kingdom&project-name=my-kingdom&repository-name=my-kingdom&env=SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,SUPABASE_SECRET_KEY&envDescription=Three%20values%20from%20your%20own%20Supabase%20project&envLink=https%3A%2F%2Fgithub.com%2FJatin18012000%2FMy-Finance-Kingdom%2Fblob%2Fmain%2FGUIDE.md%232-put-the-app-online)
-
-3. **Login.** Open your new address, use the setup code once, and choose your PIN. If Vercel asks for its own login first, [one switch](GUIDE.md#2-put-the-app-online) turns that off.
-4. **Your numbers.** Type them in the app, or fill in the [budget sheet](public/sheet/my-finance-sheet.xlsx) ([example](public/sheet/example.xlsx)) and bring it in.
-
-**[The guide](GUIDE.md)** shows every step, every click, and what to do when something is wrong.
-
 ## Private by design
 
-- Your numbers lie in your own database. There is no other server, no tracking and no advertising.
-- It opens only with your login **and** your PIN. Only one login can ever exist.
-- It never asks for a bank login, a card number or an OTP. You type every amount yourself.
+- **Your numbers stay with you.** On the website they never leave your device, and they are locked with your PIN. There is no tracking, no advertising and no account.
+- **It never asks for a bank login, a card number or an OTP.** You type every amount yourself, or bring in a sheet.
+- **One exception, only if you want it:** a Google Sheet is fetched for you by the server of the website, which keeps nothing. If you do not like that, download the sheet as an Excel file and bring that in.
+- **Everything can be read.** The whole program is here. [Who can see what](docs/HELP.md#who-can-see-my-numbers).
 
-## What is in here
+Because nobody else has your numbers, nobody else can bring them back. So save a backup from time to time. The app reminds you.
+
+## All the instructions
 
 | Where | What |
 |---|---|
-| [GUIDE.md](GUIDE.md) | Set up, everyday use, and help |
-| [docs/SHEET.md](docs/SHEET.md) | What goes into the budget sheet |
-| [AGENTS.md](AGENTS.md) | The instructions for your AI |
-| `public/`, `api/`, `supabase/` | The app, its two server functions and its database |
-| [`models/`](models/README.md) | The scripts that build the 3D kingdom. Nothing in it is bought or copied |
-| `tests/` | Tests with invented data |
+| [Install](docs/INSTALL.md) | Mac, Windows, Linux, iPad, iPhone, Android. Updates, another computer, taking it away again |
+| [Play](docs/USING.md) | Every day, the kingdom, the treasury, backup, PIN and Reset to zero |
+| [Your sheet](docs/SHEET.md) | Excel, Google Sheets, your own list, bank statements |
+| [Your own private cloud](docs/CLOUD.md) | The same numbers on all your devices, everywhere |
+| [Help](docs/HELP.md) | Questions, answers, and what to do when something is wrong |
+| [AGENTS.md](AGENTS.md) | For the AI that helps you |
+| [Changing the code](CONTRIBUTING.md) | What is where, and the tests |
 
-[MIT licence](LICENSE): use it, change it, share it. The libraries in `public/vendor/` have [their own](public/vendor/LICENSES.txt).
+## Let an AI help you
+
+Copy this to an AI you use. One that can work with files, such as Claude Code, does most of it by itself. A chat AI tells you where to click.
+
+```text
+Help me use My Finance Kingdom, a free app that shows my monthly budget as a kingdom.
+The project is https://github.com/Jatin18012000/My-Finance-Kingdom
+Read the file AGENTS.md there first and follow it.
+I am not a programmer: ask me one question at a time and tell me exactly where to click.
+First help me choose where to run it. Then help me fill in the budget sheet with my numbers.
+Keep my numbers, passwords and keys out of every public place.
+```
+
+## Licence
+
+[MIT](LICENSE): use it, change it, share it, for free. The 3D models are made by the scripts in [`models/`](models/README.md), nothing in them is bought or copied. The libraries in `public/vendor/` and the letters in `public/fonts/` have licences of their own, which lie next to them.
+
+It is a game around your budget, not financial advice.

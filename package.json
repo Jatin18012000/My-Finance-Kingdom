@@ -1,0 +1,17 @@
+{
+  "name": "my-finance-kingdom",
+  "version": "1.0.0",
+  "description": "Your money as a living Indian fort: a free, private budget app that runs on your own device or computer.",
+  "license": "MIT",
+  "private": true,
+  "homepage": "https://my-finance-kingdom.vercel.app",
+  "repository": { "type": "git", "url": "git+https://github.com/Jatin18012000/My-Finance-Kingdom.git" },
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node start.js",
+    "ipad": "node start.js ipad",
+    "new-pin": "node start.js new-pin",
+    "check-sheet": "node tools/check.js",
+    "test": "cd tests && npm install && npm test"
+  }
+}

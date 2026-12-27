@@ -14,7 +14,7 @@ async function check(bytes, say = console.log, now = Date.now()) {
   for (const k of Object.keys(st.months).sort()) { const c = st.months[k].c; say(`${k}${rs(c.inc + c.bonus + c.carry)}${rs(c.exp)}${rs(c.inv)}${rs(c.left)}${(c.pct.toFixed(1) + '%').padStart(8)}  ${'*'.repeat(c.stars)}`); }
   if (st.treasury.any) say(`\nYou own ${K.rupees_(st.treasury.own)}, you owe ${K.rupees_(st.treasury.owe)} (EMIs still to pay ${K.rupees_(st.treasury.emis)}). Net worth: ${K.rupees_(st.treasury.net)}`);
   if (st.hints.length) say(`\nThese EMIs are in the months, but not in the tab "EMIs": ${st.hints.map(h => h.name).join(', ')}`);
-  say('\nCompare these with what you know. When they are right, bring the file into the app: Menu, Settings, Backup and sheet, Bring in a sheet.');
+  say('\nCompare these with what you know. When they are right, bring the file into the app: "My Excel file" at the first start, or Menu, Settings, Your numbers, Excel file.');
   return true;
 }
 

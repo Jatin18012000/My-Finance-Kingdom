@@ -6,7 +6,7 @@
 (() => {
 "use strict";
 const { url, key } = window.KINGDOM;
-if (!url) return; /* not joined to a database yet: sample.js takes over */
+if (!url) return; /* without a database: home.js on your own computer, device.js on this device */
 /* a request that gets no answer gives up after 20 seconds */
 const patient = (what, how = {}) => { const c = new AbortController(), t = setTimeout(() => c.abort(), 20000); return fetch(what, { ...how, signal: c.signal }).finally(() => clearTimeout(t)); };
 const sb = window.supabase.createClient(url, key, { auth: { storageKey: "bk-login", persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }, global: { fetch: patient } });
@@ -74,7 +74,7 @@ function hush() { if (line) sb.removeChannel(line); line = null; wasOn = false; 
 const behind = () => !!raw && newest > raw.pulse;
 
 window.Store = {
-  ask: (name, args) => ASK[name](...args), signedIn, signIn, claim, signOut, lock, listen, behind, door: () => rpc("kingdom_door"),
+  kind: "cloud", ask: (name, args) => ASK[name](...args), signedIn, signIn, claim, signOut, lock, listen, behind, door: () => rpc("kingdom_door"),
   raw: () => raw, backup: () => Kingdom.backup(raw), museText: () => Kingdom.museText(Kingdom.state(raw)),
   onSignedOut: f => sb.auth.onAuthStateChange(e => { if (e === "SIGNED_OUT") f(); })
 };

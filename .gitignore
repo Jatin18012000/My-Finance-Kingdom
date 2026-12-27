@@ -5,8 +5,11 @@ __pycache__/
 .DS_Store
 
 # your own numbers stay on your computer
+my-data/
+my-kingdom-data/
 private/
 my-*.xlsx
+!public/sheet/my-finance-sheet.xlsx
 my-*.json
 my-finance-kingdom-*.json
 my-finance-kingdom-*.xlsx

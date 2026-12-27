@@ -16,14 +16,24 @@ const names = t => t.calls.map(c => c[0]);
 /** No error, no "undefined" on screen, nothing wider than the screen, and a spoken name for every button and field. */
 async function healthy(t, where = '') {
   assert.deepEqual(t.errors, [], 'errors in the page ' + where);
-  const { html, wide, dumb } = await t.app.evaluate(() => ({
+  const { html, wide, dumb, under } = await t.app.evaluate(() => ({
     html: [...document.body.children].filter(x => x.tagName !== 'SCRIPT').map(x => x.outerHTML).join('\n'),
     dumb: [...document.querySelectorAll('button, a, input:not([type=hidden]), select, textarea')].filter(x => !(x.getAttribute('aria-label') || x.textContent || (x.labels && x.labels[0] && x.labels[0].textContent) || '').trim() || (/^(INPUT|SELECT|TEXTAREA)$/.test(x.tagName) && !x.getAttribute('aria-label') && !(x.labels && x.labels.length))).map(x => x.outerHTML.slice(0, 120)),
+    /* every button can be pressed: nothing else lies over its middle. Only a bar that stays in place may lie over what scrolls under it. */
+    under: (() => {
+      const top = [...document.querySelectorAll('.ov')].pop(), css = x => getComputedStyle(x), up = (x, f) => { for (let p = x; p && p !== document.documentElement; p = p.parentElement) if (f(p)) return p; return null; }, still = x => up(x, p => css(p).position === 'fixed'), bar = x => up(x, p => css(p).position === 'sticky');
+      return [...(top || document.body).querySelectorAll('button, a, input:not([type=hidden]):not([type=file]), select, textarea')].filter(x => {
+        const r = x.getBoundingClientRect(), a = r.left + r.width / 2, b = r.top + r.height / 2; if (!r.width || !x.checkVisibility() || x.disabled || css(x).visibility === 'hidden' || css(x).pointerEvents === 'none' || a < 0 || b < 0 || a >= innerWidth || b >= innerHeight) return false;
+        if (up(x.parentElement, p => { const q = p.getBoundingClientRect(); return /auto|scroll|hidden|clip/.test(css(p).overflowX + css(p).overflowY) && (a < q.left || a > q.right || b < q.top || b > q.bottom); })) return false; /* scrolled away */
+        const hit = document.elementFromPoint(a, b); return hit && !x.contains(hit) && !hit.contains(x) && !hit.closest('.toast') && !(x.labels && [...x.labels].some(l => l.contains(hit))) && !(still(hit) && !still(x)) && !(bar(hit) && !bar(hit).contains(x));
+      }).map(x => (x.getAttribute('aria-label') || x.textContent || x.outerHTML).trim().slice(0, 60));
+    })(),
     wide: [document.documentElement, ...document.querySelectorAll('.sheet, .sbody, .rbody')].filter(x => x.scrollWidth > x.clientWidth + 1).map(x => (x.className || 'page') + ' ' + x.scrollWidth + ' > ' + x.clientWidth)
   }));
   const odd = /.{0,60}(\bundefined\b|\bNaN\b|\[object |\bInfinity\b).{0,60}/.exec(html);
   assert.equal(odd && odd[0], null, 'odd words on screen ' + where);
   assert.deepEqual(wide, [], 'too wide ' + where);
+  assert.deepEqual(under, [], 'something lies over this ' + where);
   assert.deepEqual(dumb, [], 'VoiceOver has no name for this ' + where);
 }
 /** One test with its own person and its own phone. */

@@ -72,17 +72,17 @@ describe('every screen, every size', { concurrency: 4 }, () => {
 });
 
 describe('rules for the files of the page', () => {
-  const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), mine = ['public/index.html', 'public/app.js', 'public/world.js', 'public/stage.js', 'public/jewels.js', 'public/store.js', 'public/sample.js', 'public/rules.js', 'public/excel.js', 'public/sheet.js', 'public/app.css'].map(read), all = mine.join('\n'), vercel = JSON.parse(read('vercel.json')), config = read('public/config.js');
-  it('the only outside addresses are Google Fonts, WhatsApp, and this project for whoever looks at the sample', () => {
-    const hosts = [...new Set([...all.replace(/http:\/\/schemas\.openxmlformats\.org\/[\w/.-]+/g, '') /* names inside an Excel file, never opened */.matchAll(/https?:\/\/([a-z0-9.-]+\.[a-z]{2,})/gi)].map(m => m[1]))].sort(); assert.deepEqual(hosts, ['fonts.googleapis.com', 'fonts.gstatic.com', 'github.com', 'wa.me']);
-    assert.equal(all.split('github.com').length, 2, 'one link, in the notice of the sample kingdom');
+  const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), mine = ['public/index.html', 'public/app.js', 'public/world.js', 'public/stage.js', 'public/jewels.js', 'public/store.js', 'public/home.js', 'public/device.js', 'public/sample.js', 'public/rules.js', 'public/excel.js', 'public/sheet.js', 'public/app.css'].map(read), all = mine.join('\n'), vercel = JSON.parse(read('vercel.json')), config = read('public/config.js');
+  it('the page asks no outside address by itself: only links you press, and the sheet you give it', () => {
+    const hosts = [...new Set([...all.replace(/http:\/\/schemas\.openxmlformats\.org\/[\w/.-]+/g, '') /* names inside an Excel file, never opened */.matchAll(/https?:\/\/([a-z0-9.-]+\.[a-z]{2,})/gi)].map(m => m[1]))].sort(); assert.deepEqual(hosts, ['docs.google.com', 'wa.me']);
+    assert.doesNotMatch(all, /(?:fetch|EventSource|WebSocket|src=|import)\(?["'`]https?:/); assert.match(mine[0], /name="robots" content="noindex/, 'a private copy stays out of search engines');
   });
   it('the browser may talk to Supabase and to nothing else', () => {
     const csp = vercel.headers[0].headers.find(h => h.key === 'Content-Security-Policy').value;
-    assert.ok(csp.includes("connect-src 'self' https://*.supabase.co wss://*.supabase.co;"), csp); assert.ok(csp.includes("script-src 'self';") && csp.includes("default-src 'none'") && csp.includes("frame-ancestors 'none'")); assert.doesNotMatch(csp, /unsafe-eval/); /* tools/build.js narrows it down to your own project, see setup.test.js */
+    assert.ok(csp.includes("connect-src 'self' https://*.supabase.co wss://*.supabase.co;"), csp); assert.ok(csp.includes("font-src 'self';") && csp.includes("script-src 'self';") && csp.includes("default-src 'none'") && csp.includes("frame-ancestors 'none'")); assert.doesNotMatch(csp, /unsafe-eval/); /* tools/build.js narrows it down to your own project, see setup.test.js */
   });
   it('no code is made out of text, and no code stands inside the page', () => { assert.doesNotMatch(all, /\beval\s*\(|new Function|document\.write/); assert.doesNotMatch(mine[0], /<script>|\son[a-z]+=/); assert.doesNotMatch(mine[1], /\son(click|load|error|change|input)=/); });
-  it('nobody\'s keys are in this repository', () => { assert.match(config, /url: "", key: ""/); assert.doesNotMatch(all + config + ['api/awake.js', 'api/claim.js', 'tools/settings.js', 'tools/build.js', 'vercel.json', 'supabase/setup.sql'].map(read).join('\n'), /sb_(secret|publishable)_[A-Za-z0-9]{6}|eyJ[A-Za-z0-9_-]{20,}|\/\/(?!abcdefghijklmnopqrst)[a-z]{20}\.supabase/); });
+  it('nobody\'s keys are in this repository', () => { assert.match(config, /url: "", key: ""/); assert.doesNotMatch(all + config + ['api/awake.js', 'api/claim.js', 'api/sheet.js', 'home/server.js', 'start.js', 'tools/settings.js', 'tools/build.js', 'vercel.json', 'supabase/setup.sql'].map(read).join('\n'), /sb_(secret|publishable)_[A-Za-z0-9]{6}|eyJ[A-Za-z0-9_-]{20,}|\/\/(?!abcdefghijklmnopqrst)[a-z]{20}\.supabase/); });
   it('every file the page asks for is there', () => {
     const files = [...mine[0].matchAll(/(?:src|href)="(\/[^"]+)"/g)].map(m => m[1]).concat(JSON.parse(read('public/manifest.webmanifest')).icons.map(i => i.src)); assert.ok(files.length > 8);
     for (const f of files) assert.ok(fs.existsSync(path.join(__dirname, '..', 'public', f)), f);

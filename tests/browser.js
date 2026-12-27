@@ -6,16 +6,18 @@
 const need = name => { try { return require(name); } catch (e) { return null; } };
 const playwright = need('playwright') || need('playwright-core') || need('@playwright/test');
 
-const fs = require('fs'), path = require('path');
+const fs = require('fs'), path = require('path'), { joined } = require('../tools/build.js');
 const APP = 'https://kingdom.example', DATA = 'https://test.supabase.co', PUBLIC = path.join(__dirname, '..', 'public');
 /** The page as Vercel serves it: the files in public/ with the headers from vercel.json, so a header that blocks something is noticed here. */
 const HEADERS = Object.fromEntries(JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'vercel.json'), 'utf8')).headers[0].headers.map(h => [h.key.toLowerCase(), h.value.replace(/[A-Za-z0-9]+\.supabase\.co/g, 'test.supabase.co')]));
-const KIND = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.webp': 'image/webp', '.bin': 'application/octet-stream', '.svg': 'image/svg+xml', '.json': 'application/json', '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' };
+const KIND = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.webp': 'image/webp', '.bin': 'application/octet-stream', '.svg': 'image/svg+xml', '.json': 'application/json', '.woff2': 'font/woff2', '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' };
 const SIZES = { phone: 'iPhone 15', small: 'iPhone SE', big: 'iPhone 15 Pro Max', tablet: 'iPad (gen 7)', wide: 'iPad Pro 11 landscape' };
 /** A window on a MacBook: a mouse and a keyboard, no touch. */
 const WINDOWS = { mac: { width: 1440, height: 790 }, macbig: { width: 1728, height: 1000 }, macsmall: { width: 1000, height: 700 } };
 
 let browser = null;
+/** a promise, so tests that start together share one */
+const launch = () => (browser = browser || playwright.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }));
 /**
  * g: one person and their data (see cloud.js). Options:
  *   size    phone, small, big, tablet, wide, mac, macbig, macsmall
@@ -25,13 +27,13 @@ let browser = null;
  *   wait    milliseconds each answer takes
  *   init    extra script that runs before the page, for example to take something away
  *   view    plain: the simple page, world: the living 3D kingdom
- *   sample  true: the app is not joined to a database yet, so it shows the sample kingdom
+ *   alone   true: without a database, the numbers stay on this device (public/device.js)
  */
-async function openApp(g, { size = 'phone', login = true, motion = false, scale, wait = 5, fonts = null, init = '', view = 'plain', sample = false } = {}) {
-  browser = browser || playwright.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }); /* a promise, so tests that start together share one */
+async function openApp(g, { size = 'phone', login = true, motion = false, scale, wait = 5, fonts = null, init = '', view = 'plain', alone = false } = {}) {
+  launch();
   const { defaultBrowserType, ...device } = WINDOWS[size] ? { viewport: WINDOWS[size], deviceScaleFactor: 2 } : playwright.devices[SIZES[size]];
   const ctx = await (await browser).newContext({ ...device, ...(scale ? { deviceScaleFactor: scale } : {}), locale: 'en-IN', timezoneId: 'Asia/Kolkata', reducedMotion: motion ? 'no-preference' : 'reduce' });
-  const page = await ctx.newPage(), t = { g, page, ctx, errors: [], calls: [], answered: 0, blocked: [], down: false, lose: false, slow: 0 };
+  const page = await ctx.newPage(), t = { g, page, ctx, errors: [], calls: [], answered: 0, blocked: [], google: () => 'NO_GOOGLE', down: false, lose: false, slow: 0 };
   page.setDefaultTimeout(8000);
   await page.clock.install({ time: new Date(g.clock.ms) });
   page.on('pageerror', e => t.errors.push(String(e && e.stack || e)));
@@ -39,13 +41,14 @@ async function openApp(g, { size = 'phone', login = true, motion = false, scale,
   if (init) await page.addInitScript(init);
   if (login) await page.addInitScript(v => { try { if (!sessionStorage.getItem('test')) { sessionStorage.setItem('test', '1'); localStorage.setItem('bk-login', v); } } catch (e) { /* no storage on this device */ } }, JSON.stringify(g.session()));
   await page.routeWebSocket(/\/realtime\/v1\/websocket/, ws => g.socket(ws));
-  await page.route('**/*', async route => {
+  t.serve = async route => {
     const req = route.request(), url = new URL(req.url()), cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
     if (url.origin === APP) {
+      if (url.pathname === '/api/sheet') { const { link } = JSON.parse(req.postData() || '{}'); t.calls.push(['sheet', { link }]); const r = await t.google(link); return route.fulfill(Buffer.isBuffer(r) ? { status: 200, contentType: 'application/octet-stream', body: r } : { status: 403, contentType: 'application/json', body: JSON.stringify({ error: r }) }); }
       if (url.pathname.startsWith('/api/')) { t.calls.push([url.pathname.split('/').pop(), JSON.parse(req.postData() || '{}')]); const [status, body] = await g.answer({ path: url.pathname, query: url.searchParams, method: req.method(), headers: req.headers(), body: req.postData() }); t.answered++; return route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) }); }
       const file = path.join(PUBLIC, url.pathname === '/' ? 'index.html' : url.pathname);
       if (!file.startsWith(PUBLIC) || !fs.existsSync(file)) return route.fulfill({ status: 404, body: 'not found' });
-      const body = url.pathname === '/config.js' && !sample ? `window.KINGDOM = { url: "${DATA}", key: "sb_publishable_test" };` : fs.readFileSync(file);
+      const body = url.pathname === '/' && !alone ? joined(fs.readFileSync(file, 'utf8'), DATA) : url.pathname === '/config.js' && !alone ? `window.KINGDOM = { url: "${DATA}", key: "sb_publishable_test" };` : fs.readFileSync(file);
       return route.fulfill({ contentType: KIND[path.extname(file)], headers: HEADERS, body });
     }
     if (url.origin === DATA) {
@@ -62,7 +65,8 @@ async function openApp(g, { size = 'phone', login = true, motion = false, scale,
     const own = fonts && fonts(url.href);
     if (own) return route.fulfill({ ...own, headers: { 'access-control-allow-origin': '*' } });
     t.blocked.push(url.href); return route.abort();
-  });
+  };
+  await page.route('**/*', t.serve);
   await page.goto(APP + '/?view=' + view);
   t.app = page.mainFrame();
   await t.app.waitForSelector('.lock');
@@ -95,4 +99,4 @@ async function openApp(g, { size = 'phone', login = true, motion = false, scale,
 }
 const closeBrowser = async () => { if (browser) await (await browser).close(); browser = null; };
 
-module.exports = { openApp, closeBrowser, ready: !!playwright };
+module.exports = { openApp, launch, closeBrowser, ready: !!playwright };

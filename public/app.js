@@ -86,7 +86,17 @@ function say(e) {
   if (/Invalid API key/i.test(m)) return "Supabase refused the publishable key. Check SUPABASE_PUBLISHABLE_KEY in Vercel, then deploy again.";
   if (/NO_DATABASE/.test(m)) return "Your database is still empty. Run setup.sql in the SQL Editor of Supabase first.";
   if (/NO_ANSWER/.test(m)) return "Your Supabase project does not answer. If it is paused, open it and press Resume project.";
-  if (/NO_SHEET/.test(m)) return "That file is not a budget sheet. Take the empty sheet from here, fill it in and save it as an Excel file (.xlsx).";
+  if (/NO_SHEET/.test(m)) return "The app cannot read this file. It needs an Excel file (.xlsx): our sheet, or a list with a date and an amount in each row.";
+  if (/NOT_GOOGLE/.test(m)) return "That is not the link of a Google Sheet. It starts with https://docs.google.com/spreadsheets/";
+  if (/PRIVATE_SHEET/.test(m)) return "Google does not let the app read this sheet yet. In the sheet press Share, set General access to Anyone with the link, then try again.";
+  if (/NO_SUCH_SHEET/.test(m)) return "Google does not find this sheet. Copy the link once more.";
+  if (/BIG_SHEET/.test(m)) return "This sheet is too big. Make a copy with only your budget in it.";
+  if (/NO_GOOGLE/.test(m)) return "Google did not answer. Try again in a moment, or download the sheet as an Excel file and choose My Excel file.";
+  if (/NO_READER/.test(m)) return "This address cannot read Google Sheets by itself. In the sheet choose File, Download, Microsoft Excel, and bring that file in.";
+  if (/HOME_ASLEEP/.test(m)) return "The computer with your kingdom does not answer. Is it on, and is My Finance Kingdom started there?";
+  if (/FIRST_AT_HOME/.test(m)) return "Start your kingdom on the computer itself first. After that this device can open it too.";
+  if (/FULL/.test(m)) return "This browser does not keep anything. Leave private browsing, or free some space, then try again.";
+  if (/NOT_SAFE_HERE/.test(m)) return "Your numbers can only be locked at an address that starts with https. Open the app there.";
   if (/NO_BACKUP/.test(m)) return "That file is not a backup of My Finance Kingdom. Nothing was changed.";
   if (/NO_AMOUNT/.test(m)) return "Type an amount first.";
   if (/BIG_AMOUNT/.test(m)) return "That amount is too big. Check the number of zeros.";
@@ -583,6 +593,7 @@ function clock(ms) {
 function syncHtml() {
   const chip = (cls, text) => `<span class="chip ${cls}"><i></i><span>${text}</span></span>`;
   if (NET.state === "busy") return chip("busy", "Getting the newest numbers…");
+  if (Store.kind === "device" && NET.state !== "bad") return chip("ok", "Saved on this device");
   return (NET.state === "bad" ? chip("bad", esc(NET.msg)) : chip("ok", `Up to date, ${clock(S.checkedAt)}`)) +
     `<span class="links"><button class="link" data-act="refresh">${NET.state === "bad" ? "Try again" : "Refresh"}</button></span>`;
 }
@@ -591,8 +602,9 @@ function syncHtml() {
 const hidden = new Set();
 const isHidden = id => hidden.has(id) || memo.get("hide-" + id) === "1";
 function notices() {
+  if (!Object.keys(S.months).length) return []; /* the empty kingdom says itself what to do */
   const st = S.st, now = todayKey(), m = S.months[now], out = [], add = (id, ic, title, text, go, stay) => { if (stay || !isHidden(id)) out.push({ id, ic, title, text, go, stay }); };
-  if (Store.sample) add("sample", "🏰", "This is a sample kingdom", "The household in it is invented, and nothing you type here is kept. Your own kingdom is free and takes about 20 minutes.", `<a class="btn sm gold" href="https://github.com/Jatin18012000/My-Finance-Kingdom#readme" target="_blank" rel="noopener">Make it yours</a>`, true);
+  if (S.cfg.sample) add("sample", "🏰", "These are sample entries", "An invented household, so you can look around. Reset to zero when you want to begin with your own numbers.", btn("reset", "Reset to zero", "", "sm gold"), true);
   if (!m || (!m.started && !m.c.inc)) add("start-" + now, "🚩", `Start ${mName(now)}`, "Add your salary and fixed bills to see this month's stars.", btn("start", `Start ${mName(now)}`, now, "sm gold"));
   const due = dueDays(st, 5), when = d => (d === st.today ? "today" : d === addDays(st.today, 1) ? "tomorrow" : `on ${dLong(d)}`);
   if (due.length) add(`due-${due[0].d}-${due.length}`, "⏰", `${plural(due.length, "payment")} due soon`, due.slice(0, 4).map(x => `${x.n} ${when(x.d)}${x.a ? ` (${inr(x.a)})` : ""}`).join(" · "), btn("go", "Show", "secBills"));
@@ -600,6 +612,11 @@ function notices() {
   if (+st.today.slice(8) <= 10 && S.months[past] && S.months[past].c.inc > 0) add("report-" + past, "📜", `${mName(past)}'s report card is ready`, `${S.months[past].c.stars} of 3 stars. See what got better and what did not.`, btn("report", "Open it", past));
   if (st.hints.length) add("hints", "⚔️", `${plural(st.hints.length, "EMI")} not in Settings yet`, `${st.hints.map(h => h.name).slice(0, 4).join(", ")}: add the last month and they become armies you can defeat.`, btn("settings", "Add them", "emis"));
   else if (!S.cfg.emis.length) add("setup", "⚙️", "Set up your kingdom", "Add your EMIs, savings goals and daily limit in Settings. You only do this once.", btn("settings", "Open Settings", "emis"));
+  if (Store.kind === "device" && !S.cfg.sample) {
+    const day = memo.get("backup") || "", old = day && day > addDays(st.today, -30);
+    if (!old) add("backup-" + now, "💾", "Save a backup", "Your numbers are only on this device. A backup brings them back if it breaks or gets lost.", btn("backup", "Save it", "", "sm gold"));
+    if (!Store.hasCode()) add("code", "🗝️", "Get your rescue code", "If you ever forget your PIN, only this code opens your kingdom again.", btn("rescue", "Show it", "", "sm gold"));
+  }
   return out.slice(0, 3);
 }
 const adviceHtml = () => notices().map(n => `<div class="it"><span class="ic" aria-hidden="true">${n.ic}</span><div class="tx"><b>${esc(n.title)}</b><small>${esc(n.text)}</small></div><div class="go">${n.go}</div>${n.stay ? "<span></span>" : `<button class="nox" data-act="hide" data-arg="${esc(n.id)}" aria-label="Hide this: ${esc(n.title)}">✕</button>`}</div>`).join("");
@@ -816,10 +833,11 @@ function spot() {
 }
 /* The page before any month exists */
 function welcome() {
+  const now = todayKey(), way = (act, arg, ic, name, text) => `<button type="button" class="way" data-act="${act}" data-arg="${arg}"><span class="wi" aria-hidden="true">${ic}</span><span><b>${name}</b><small>${text}</small></span></button>`;
   return `<section class="panel ornate status" id="secTop"><h2>🏰 My Finance Kingdom</h2>
-    <p>Start this month with your salary and fixed bills. Then add each amount when you spend, invest or earn.</p>
-    <p style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">${btn("start", `Start ${mName(todayKey())}`, todayKey(), "gold")}${btn("add", "Add an amount", "", " ")}${btn("settings", "Bring in a sheet", "data", " ")}${btn("settings", "Settings", "", " ")}</p>
-    <div class="sync" id="syncRow" role="status" style="justify-content:center">${syncHtml()}</div></section><div class="adv" id="secAdvice"${notices().length ? "" : " hidden"}>${adviceHtml()}</div>`;
+    <p>Your kingdom is empty. How do you want to fill it?</p><div class="ways">${way("start", now, "✏️", `Start ${mName(now)}`, "Start this month with your salary and bills")}${["excel", "google", "sample"].map(w => way("way", w, ...WAYS[w])).join("")}</div>
+    <div class="more">${btn("add", "Add an amount", "", " ")}${btn("way", "I have a backup", "backup", " ")}${btn("settings", "Settings", "", " ")}</div>
+    <div class="sync" id="syncRow" role="status" style="justify-content:center">${syncHtml()}</div></section><div class="adv" id="secAdvice" hidden></div>`;
 }
 /* Everything a month shows, worked out once: used by the page, the kingdom and the signs over its buildings */
 function facts(k) {
@@ -957,7 +975,7 @@ PART.secHall = f => ["panel ornate", "Palace", `<div class="throne"><div class="
   ${barRow(f)}<div class="stats">${statRow(f)}</div><h3 class="sub2">Lands of the kingdom</h3>${regionRow(f)}`];
 PART.secNews = () => ["panel", "News", `<div class="adv">${adviceHtml() || `<p class="empty">Nothing needs you right now. Enjoy the view.</p>`}</div>`];
 PART.secMenu = f => { const t = (act, ic, label, arg) => `<button class="tilebtn" data-act="${act}"${arg ? ` data-arg="${arg}"` : ""}>${/^[a-z]/i.test(ic) ? icon(ic) : `<span class="ti" aria-hidden="true">${ic}</span>`}<span>${label}</span></button>`; return ["panel", "Menu", `<div class="sync" id="syncRow" role="status">${syncHtml()}</div><div class="tilegrid">
-  ${t(f.m.started ? "edit" : "start", "pen", `${f.m.started ? "Edit" : "Start"} ${mName(f.k)}`, f.k)}${t("settings", "gear", "Settings")}${t("muse", "chat", "Ask Muse")}${t("find", "🔎", "Search")}${f.r.inc ? t("report", "scroll", "Report card", f.k) : ""}${t("year", "chart", "Year overview")}${t("room", "swords", "Armies", "war")}${t("room", "trophy", "Royal Hall", "hall")}${t("story", "play", "Play my story")}${t("sound", sound ? "sndOn" : "sndOff", `Sound ${sound ? "on" : "off"}`)}${t("view", "🗒️", "Simple view", "plain")}</div>`]; };
+  ${t(f.m.started ? "edit" : "start", "pen", `${f.m.started ? "Edit" : "Start"} ${mName(f.k)}`, f.k)}${t("settings", "gear", "Settings")}${t("muse", "chat", "Ask Muse")}${t("find", "🔎", "Search")}${f.r.inc ? t("report", "scroll", "Report card", f.k) : ""}${t("year", "chart", "Year overview")}${t("room", "swords", "Armies", "war")}${t("room", "trophy", "Royal Hall", "hall")}${t("story", "play", "Play my story")}${t("sound", sound ? "sndOn" : "sndOff", `Sound ${sound ? "on" : "off"}`)}${S.cfg.sheet && S.cfg.sheet.kind === "google" ? t("reread", "📄", "Refresh my sheet") : ""}${t("view", "🗒️", "Simple view", "plain")}</div>`]; };
 
 const put = (sel, html) => { const el = typeof sel === "string" ? $(sel) : sel; if (el) redraw(el, html); };
 const stars = n => `<span class="st" role="img" aria-label="${n} of 3 stars">${"★".repeat(n)}<span class="off">${"★".repeat(3 - n)}</span></span>`;
@@ -1060,11 +1078,12 @@ function landState(f) {
 function landShow(f, how = {}) { const st = LAND.stage; if (!st || S.locked) return; const s = landState(f), key = JSON.stringify(s) + (how.hour ?? Math.floor(hourNow() * 6)); if (key === LAND.made && !how.now) return; LAND.made = key; st.show(s, { hour: hourNow(), ...how }); }
 /* neutral: what everybody may see before the PIN */
 const landIdle = () => { if (LAND.stage) LAND.stage.show({ on: { wall1: 1, vault: 1, market: 1, farm: 1, treasury0: 1, palace1: 1, palace2: 1 }, hurt: {}, camps: [], dragon: false, lands: [false, false, false], sky: [.1, 0], stage: 2 }, { hour: hourNow(), now: true }); };
-/* what of the screen is free for the kingdom */
+/* what of the screen is free for the kingdom. After a film the bars slide back in: what counts is where they will stand, not where they are on the way. */
 function landCover() {
-  const W = window.innerWidth, H = window.innerHeight, rect = q => { const e = $(q); return e && !e.hidden && e.offsetHeight ? e.getBoundingClientRect() : null; }, top = rect("#secTop"), low = rect("#secQuick"), nav = rect("#bnav"), room = LAND.room && $("#room"), news = rect("#news"); let t = top ? top.bottom : 0, b = H - Math.min(low ? low.top : H, nav ? nav.top : H), r = 0;
+  const slid = e => { const t = e ? getComputedStyle(e).transform : "none", m = t === "none" ? null : new DOMMatrix(t); return m ? [m.m41, m.m42] : [0, 0]; };
+  const W = window.innerWidth, H = window.innerHeight, rect = q => { const e = $(q); if (!e || e.hidden || !e.offsetHeight) return null; const r = e.getBoundingClientRect(), y = slid(e)[1]; return { top: r.top - y, bottom: r.bottom - y }; }, top = rect("#secTop"), low = rect("#secQuick"), nav = rect("#bnav"), room = LAND.room && $("#room"), news = rect("#news"); let t = top ? top.bottom : 0, b = H - Math.min(low ? low.top : H, nav ? nav.top : H), r = 0;
   if ($("#secTop.status")) { t = 0; b = top ? H - top.top : 0; } /* the welcome lies at the bottom */
-  if (room) { if (wide()) r = W - room.offsetLeft; else b = Math.max(b, room.offsetHeight + 0); } LAND.top = (news ? news.bottom : t) + 2; LAND.bottom = H - b - 2; const kn = $("#times .knob span"), kb = kn && kn.getBoundingClientRect(); LAND.avoid = kb && kb.width ? [kb.left - 4, kb.top - 2, kb.right + 4, kb.bottom + 2] : null; if (LAND.stage && !S.locked) LAND.stage.cover(t, r, b, 0);
+  if (room) { if (wide()) r = W - room.offsetLeft; else b = Math.max(b, room.offsetHeight + 0); } LAND.top = (news ? news.bottom : t) + 2; LAND.bottom = H - b - 2; const kn = $("#times .knob span"), kb = kn && kn.getBoundingClientRect(), kx = slid($("#times"))[0]; LAND.avoid = kb && kb.width ? [kb.left - kx - 4, kb.top - 2, kb.right - kx + 4, kb.bottom + 2] : null; if (LAND.stage && !S.locked) LAND.stage.cover(t, r, b, 0);
 }
 function landFit() { if (!LAND.on) return; if (LAND.stage) LAND.stage.fit(); if (S.locked) landGate(); else landCover(); }
 function landRest(yes) { const st = LAND.stage; if (!st) return; if (yes || document.hidden) st.pause(); else st.play(); }
@@ -1547,9 +1566,11 @@ function settings(open) {
     sec("cards", "Credit cards", cfg.cards.length || "none yet", `<p>Name and due day are enough. The app never needs a card number.</p>${list("card", cfg.cards.map(cardCard).join(""), "Add a card")}`) +
     sec("limits", "Limits for kinds", cfg.limits.length || "none yet", `<p>The most you want to spend on a kind in one month. Only where you want one.</p>${list("limit", cfg.limits.map(limitCard).join(""), "Add a limit")}`) +
     sec("people", "People", cfg.allies.length || "none yet", `<p>Someone who pays you back, or someone you support. A new amount counts from this month on.</p>${list("ally", cfg.allies.map(allyCard).join(""), "Add a person")}`) +
-    sec("data", "Backup and sheet", "", `<p>A file with everything in it. Keep one from time to time, for example in iCloud Drive or Google Drive.</p><div class="chips wrapped"><button type="button" class="btn sm" data-do="backup">Save a backup</button><button type="button" class="btn sm" data-do="restore">Bring back a backup</button><button type="button" class="btn sm" data-do="excel">Export to Excel</button></div><input type="file" accept=".json,application/json" hidden aria-label="Backup file">
-      <p style="margin:16px 0 8px">Many numbers to begin with? Fill in the budget sheet with Excel or Google Sheets, or let your own AI do it. Then bring it in here.</p><div class="chips wrapped"><a class="btn sm" href="/sheet/my-finance-sheet.xlsx" download>Get the empty sheet</a><button type="button" class="btn sm" data-do="sheet">Bring in a sheet</button></div><div class="found" role="status"></div><input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" data-file="sheet" hidden aria-label="Budget sheet">`) +
-    sec("app", "PIN and login", "", `<div class="chips wrapped"><button type="button" class="btn sm" data-do="pin">Change PIN</button><button type="button" class="btn sm" data-do="lock">Lock now</button><button type="button" class="btn sm" data-do="out">Sign out on this device</button></div><p style="margin:8px 0 0">The PIN is the same on all your devices. Forgot it? Press “Forgot?” on the PIN screen and sign in with your password.</p>`);
+    sec("data", "Your numbers", cfg.sample ? "sample entries" : "", `<p>${WHERE[Store.kind]}</p>
+      <h3 class="sub2">Bring in</h3>${cfg.sheet && !cfg.sample ? `<p>${sheetWords(cfg.sheet)}</p>` : ""}<div class="chips wrapped">${cfg.sheet && cfg.sheet.kind === "google" ? `<button type="button" class="btn sm gold" data-do="reread">Refresh my sheet</button><button type="button" class="btn sm" data-do="detach">Detach it</button>` : ""}<button type="button" class="btn sm" data-do="way" data-arg="excel">Excel file</button><button type="button" class="btn sm" data-do="way" data-arg="google">Google Sheet</button><button type="button" class="btn sm" data-do="way" data-arg="sample">Sample entries</button></div>
+      <h3 class="sub2">Keep a copy</h3><p>A backup is one file with everything in it. Keep one from time to time, for example in iCloud Drive or Google Drive.</p><div class="chips wrapped"><button type="button" class="btn sm" data-do="backup">Save a backup</button><button type="button" class="btn sm" data-do="restore">Bring back a backup</button><button type="button" class="btn sm" data-do="excel">Export to Excel</button></div><input type="file" accept=".json,application/json" hidden aria-label="Backup file">
+      <h3 class="sub2">Start over</h3><p>Clears ${cfg.sample ? "the sample entries" : "everything"} and begins with an empty kingdom.</p><div class="chips wrapped"><button type="button" class="btn sm danger" data-do="reset">Reset to zero</button></div>`) +
+    sec("app", Store.kind === "cloud" ? "PIN and login" : "PIN", "", `<div class="chips wrapped"><button type="button" class="btn sm" data-do="pin">Change PIN</button><button type="button" class="btn sm" data-do="lock">Lock now</button>${Store.kind === "cloud" ? `<button type="button" class="btn sm" data-do="out">Sign out on this device</button>` : Store.kind === "device" ? `<button type="button" class="btn sm" data-do="rescue">${Store.hasCode() ? "New rescue code" : "Get a rescue code"}</button>` : ""}</div><p style="margin:8px 0 0">${{ cloud: "The PIN is the same on all your devices. Forgot it? Press “Forgot?” on the PIN screen and sign in with your password.", home: "The PIN is the same on all your devices. Forgot it? Stop the app on your computer and type node start.js new-pin there. Your numbers stay.", device: "Forgot your PIN? Only the rescue code opens your kingdom again. Write it down and keep it away from this device." }[Store.kind]}</p>`);
   const read = () => {
     const get = (kind, f) => sh.$$(`.ecard[data-kind="${kind}"]`).map(f), old = e => cfg.emis.find(x => x.id === e) || {};
     return {
@@ -1581,14 +1602,15 @@ function settings(open) {
     return true;
   };
   sh = openSheet({
-    title: "Settings", note: "Saved in your own database, so all your devices share them.", body,
+    title: "Settings", note: { cloud: "Saved in your own database, so all your devices share them.", home: "Saved on your own computer.", device: "Saved on this device." }[Store.kind], body,
     foot: `<button class="btn gold" data-do="save">Save</button>`,
     on: {
       more(kind, b) { const l = $(".list", b.parentNode); l.insertAdjacentHTML("beforeend", blank[kind]()); sh.dirty = true; $("input:not([type=hidden])", l.lastElementChild).focus(); },
       drop(arg, b) { b.closest(".ecard").remove(); sh.dirty = true; },
       hints(arg, b) { $(".list", b.parentNode).insertAdjacentHTML("beforeend", st.hints.map(h => emiCard({ name: h.name, amt: h.amt, start: h.start })).join("")); b.remove(); sh.dirty = true; },
       pin() { pinPad("change"); },
-      async backup() { try { if (await keepFile(`my-finance-kingdom-${S.st.today}.json`, JSON.stringify(Store.backup(), null, 1))) toast("Backup saved"); } catch (e) { sh.say(say(e)); } },
+      async backup() { try { if (await saveBackup()) toast("Backup saved"); } catch (e) { sh.say(say(e)); } },
+      way(w) { sh.close(); if (w === "sample") sampleSheet(); else sourceSheet(w); }, reread() { sh.close(); reread(); }, detach(arg, b) { twice(b, "Tap again: forgets the link", () => sh.run(b, "One moment…", async () => settle(await call("bring", { settings: { sheet: null } }), "Detached. Your numbers stay."))); }, reset() { sh.close(); resetSheet(); }, rescue() { sh.close(); codeSheet(); },
       async excel() { try { if (await keepFile(`my-finance-kingdom-${S.st.today}.xlsx`, Excel.everything(S.st, Kingdom), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")) toast("Excel file saved"); } catch (e) { sh.say(say(e)); } },
       restore(arg, b) {
         const pick = sh.$('input[type="file"]');
@@ -1598,18 +1620,6 @@ function settings(open) {
           try { Kingdom.restorePatch(words); } catch (e) { return sh.say(say(e)); }
           b.textContent = "Tap again: replaces everything"; b.classList.add("danger");
           this.restore = async () => { const r = await sh.run(b, "Bringing it back…", () => call("restore", words)); if (r) settle(r, "Backup is back"); };
-        };
-        pick.click();
-      },
-      sheet(arg, b) {
-        const pick = sh.$('[data-file="sheet"]'), news = sh.$(".found");
-        pick.onchange = async () => {
-          const file = pick.files[0]; pick.value = ""; sh.dirty = false; if (!file) return;
-          sh.say(""); news.innerHTML = ""; let r;
-          try { r = await Sheet.read(await file.arrayBuffer()); } catch (e) { return sh.say(say(new Error("NO_SHEET"))); }
-          if (!r.patch) { const n = r.problems.length; news.innerHTML = `<p>${n === 1 ? "One thing needs" : `${n} things need`} a look. Nothing was changed.</p><ul>${r.problems.slice(0, 12).map(x => `<li>${esc(x)}</li>`).join("")}${n > 12 ? `<li>and ${n - 12} more</li>` : ""}</ul>`; return; }
-          news.innerHTML = `<p>Found in your sheet: ${esc(Sheet.inWords(r.found))}.</p>`; b.textContent = "Tap again: replaces everything"; b.classList.add("danger");
-          this.sheet = async () => { const st = await sh.run(b, "Bringing it in…", () => call("bring", r.patch)); if (st) { S.sel = null; settle(st, "Your numbers are in"); } };
         };
         pick.click();
       },
@@ -1684,6 +1694,87 @@ async function muse() {
   link();
 }
 /* =====================================================================
+   8b. WHERE YOUR NUMBERS COME FROM
+   Sample entries, an Excel file, a Google Sheet, a backup, or from zero. The first start shows it in front of the gate, later it is in Settings.
+   ===================================================================== */
+const WAYS = {
+  sample: ["🏰", "Sample entries", "Look around first, reset to zero later"],
+  excel: ["📗", "My Excel file", "Our sheet, or a list of your own"],
+  google: ["📄", "My Google Sheet", "Paste its link, refresh it any time"],
+  zero: ["✏️", "From zero", "Type everything yourself"],
+  backup: ["💾", "My backup", ""]
+};
+const WHERE = { cloud: "Your numbers are in your own database.", home: "Your numbers are on your own computer, in the folder my-kingdom-data. A copy is kept there for every day.", device: "Your numbers are only on this device, in this browser. Nobody else has them, so keep a backup." };
+const wayButtons = (list, act) => `<div class="ways">${list.map(w => `<button type="button" class="way" ${act(w)}><span class="wi" aria-hidden="true">${WAYS[w][0]}</span><span><b>${WAYS[w][1]}</b><small>${WAYS[w][2]}</small></span></button>`).join("")}</div>`;
+const sheetWords = s => `${s.kind === "google" ? "Attached: your Google Sheet" : `From your Excel file${s.name ? ` “${esc(s.name)}”` : ""}`}${s.at ? `, read on ${dShort(s.at.slice(0, 10))}` : ""}.${s.kind === "google" ? " What stands in the sheet wins, and what you typed here stays. The app never writes into your sheet." : ""}`;
+async function saveBackup() { const ok = await keepFile(`my-finance-kingdom-${S.st.today}.json`, JSON.stringify(Store.backup(), null, 1)); if (ok) { memo.set("backup", S.st.today); if (S.st) drawAdvice(); } return ok; }
+async function readGoogle(link) {
+  let r; try { r = await fetch("/api/sheet", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ link }) }); } catch (e) { throw new Error("failed to fetch"); }
+  if (!r.ok) { const a = await r.json().catch(() => null); throw new Error((a && a.error) || "NO_READER"); } return Sheet.read(await r.arrayBuffer());
+}
+/*
+ * One way, drawn into el. use: the buttons at the end, [words, look, what to do with the save]. back: where "Back" leads.
+ * Nothing changes before the last button is pressed.
+ */
+function source(el, way, { use, back }) {
+  let link = S.cfg && S.cfg.sheet && S.cfg.sheet.link || "", busy = false, save = null; const head = t => (back ? `<h2>${t}</h2>` : ""), foot = `<div class="err" role="alert"></div>${back ? `<button type="button" class="link" data-s="back">Back</button>` : ""}`;
+  const START = {
+    excel: () => `${head("My Excel file")}<p>Two kinds work: our own sheet, or any list of yours with a <b>date</b> and an <b>amount</b> in each row.</p><button type="button" class="btn gold" data-s="pick">Choose the file</button><a class="link" href="/sheet/my-finance-sheet.xlsx" download>Get our empty sheet</a><p class="hint">From Google Sheets or Numbers? Save it there as an Excel file (.xlsx) first.</p>`,
+    google: () => `${head("My Google Sheet")}<ol><li>Open your sheet and press <b>Share</b>.</li><li>Set <b>General access</b> to <b>Anyone with the link</b>, then <b>Copy link</b>.</li><li>Paste it here.</li></ol>${field("Link of your sheet", `<input data-f="link" type="url" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="https://docs.google.com/spreadsheets/…" value="${esc(link)}">`)}<button type="button" class="btn gold" data-s="google">Read my sheet</button><p class="hint">Whoever has the link can see the sheet while it is shared. You can switch that off again afterwards. ${{ home: "Your computer reads it straight from Google.", cloud: "Your own server reads it straight from Google.", device: "The server of this website fetches it from Google for you and keeps nothing." }[Store.kind]} More private: download it as an Excel file.</p>`,
+    backup: () => `${head("My backup")}<p>Choose the file you saved with <b>Save a backup</b>. Its name starts with my-finance-kingdom.</p><button type="button" class="btn gold" data-s="pick">Choose the file</button>`
+  };
+  const draw = (html, words) => { el.innerHTML = html + foot + `<input type="file" hidden aria-label="${WAYS[way][1]}" accept="${way === "backup" ? ".json,application/json" : ".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}">`; if (words) $(".err", el).textContent = words; landFit(); };
+  const again = way === "google" ? `<button type="button" class="btn" data-s="start">Try again</button>` : `<button type="button" class="btn" data-s="pick">Choose another file</button>`;
+  const show = (r, from) => {
+    if (!r.patch) { const n = r.problems.length; return draw(`${head("Almost")}<p>${n === 1 ? "One thing needs" : `${n} things need`} a look. Nothing was changed.</p><ul>${r.problems.slice(0, 40).map(x => `<li>${esc(x)}</li>`).join("")}${n > 40 ? `<li>and ${n - 40} more</li>` : ""}</ul>${again}`); }
+    if (from) r.patch = Sheet.mark(r.patch, from); const left = r.left || [];
+    draw(`${head("Found")}<p>${r.words || `Found in your sheet: ${esc(Sheet.inWords(r.found))}.`}</p>${r.simple ? `<p class="hint">Read from ${esc(r.simple)}: a list of your own, so every row became one entry. Your EMIs, cards and goals you add later in Settings.</p>` : ""}${left.length ? `<p class="hint">${plural(left.length, "row")} left out, because there is no date or no amount: ${left.slice(0, 12).join(", ")}${left.length > 12 ? " …" : ""}.</p>` : ""}${use.map(([w, look], i) => `<button type="button" class="btn ${look}" data-s="use" data-i="${i}">${w}</button>`).join("")}`);
+    save = r.patch;
+  };
+  const wait = async (b, f) => { if (busy) return; busy = true; const label = b.innerHTML; b.disabled = true; b.textContent = "Reading…"; $(".err", el).textContent = ""; try { await f(); } catch (e) { const x = $(".err", el); if (x) x.textContent = say(e); } finally { busy = false; if (b.isConnected) { b.disabled = false; b.innerHTML = label; } } };
+  el.onclick = e => {
+    const b = e.target.closest("[data-s]"); if (!b || busy) return; const what = b.dataset.s;
+    if (what === "back") return back(); if (what === "start") return draw(START[way]());
+    if (what === "pick") { const pick = $('input[type="file"]', el); pick.onchange = () => { const file = pick.files[0]; pick.value = ""; if (file) wait(b, async () => { if (way === "backup") { const p = Kingdom.restorePatch(await file.text()), n = Object.keys(p.months).length; return show({ patch: p, words: `Found in your backup: ${plural(n, "month")}, ${plural(p.entries.length, "entry", "entries")}.` }); } let r; try { r = await Sheet.read(await file.arrayBuffer()); } catch (x) { throw new Error("NO_SHEET"); } show(r, { kind: "excel", name: file.name.slice(0, 80) }); }); }; return pick.click(); }
+    if (what === "google") { link = val(el, "link"); if (!link) { $(".err", el).textContent = "Paste the link of your sheet first."; return; } return wait(b, async () => show(await readGoogle(link), { kind: "google", link })); }
+    if (what === "use") { const [, , f, ask] = use[+b.dataset.i]; if (ask) twice(b, ask, () => wait(b, () => f(save))); else wait(b, () => f(save)); }
+  };
+  draw(START[way]());
+}
+/* the same in a form inside the app */
+function sourceSheet(way) {
+  const full = !!(S.sel && !S.cfg.sample), sh = openSheet({ title: WAYS[way][1], note: full ? "" : "Then your kingdom shows your own numbers.", body: `<div class="source"></div>`, foot: "", on: {} });
+  const go = async (p, words) => { const st = await call("bring", p); sh.dirty = false; sh.close(); S.sel = null; settle(st, words || "Your numbers are in"); };
+  const add = p => { const { patch, added, same } = Sheet.join(Store.raw(), p); return go(patch, p.entries.length ? `${plural(added, "new entry", "new entries")}${same ? `, ${same} ${same === 1 ? "was" : "were"} here already` : ""}` : ""); };
+  source($(".source", sh.el), way, { use: full ? [["Add to what is here", "gold", add], ["Replace everything", "", p => go(p), "Tap again: replaces everything here"]] : [["Use these numbers", "gold", p => go(p)]] });
+}
+async function sampleSheet() {
+  const go = async () => { const st = await call("bring", await Sample.load()); S.sel = null; settle(st, "The sample entries are in"); }; if (!S.sel || S.cfg.sample) { try { await go(); } catch (e) { toast(say(e)); } return; }
+  openSheet({ title: "Sample entries", note: "They replace everything in your kingdom. Save a backup first if you want your numbers back later.", body: `<div class="chips wrapped"><button type="button" class="btn sm" data-do="backup">Save a backup</button></div>`, foot: `<button class="btn gold" data-do="go">Use the sample entries</button>`, on: { async backup(a, b, sh) { try { if (await saveBackup()) toast("Backup saved"); } catch (e) { sh.say(say(e)); } }, go(a, b, sh) { twice(b, "Tap again: replaces everything", () => sh.run(b, "One moment…", go)); } } });
+}
+/* reads the attached Google Sheet once more */
+async function reread() {
+  const at = S.cfg.sheet; if (!at || at.kind !== "google") return sourceSheet("google"); toast("Reading your sheet…");
+  try { const r = await readGoogle(at.link); if (!r.patch) { const n = r.problems.length; openSheet({ title: "Your Google Sheet", note: `${n === 1 ? "One thing needs" : `${n} things need`} a look. Nothing was changed.`, body: `<div class="source"><ul>${r.problems.slice(0, 40).map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>`, foot: "", on: {} }); return; }
+    settle(await call("bring", Sheet.join(Store.raw(), Sheet.mark(r.patch, { kind: "google", link: at.link })).patch), `Your sheet is up to date: ${Sheet.inWords(r.found)}`); } catch (e) { toast(say(e)); }
+}
+/* everything back to zero. The PIN stays. */
+function resetSheet() {
+  const own = !S.cfg.sample && !!S.sel;
+  openSheet({
+    title: "Reset to zero", note: own ? "This deletes everything in your kingdom: months, entries, EMIs, goals and treasures. Your PIN stays." : "This clears the sample entries. Your PIN stays.",
+    body: own ? `<p>You may want your numbers back one day? Then save a backup first.</p><div class="chips wrapped"><button type="button" class="btn sm" data-do="backup">Save a backup</button></div>` : `<p>After that your kingdom is empty, and you choose how to fill it.</p>`,
+    foot: `<button class="btn" data-do="close">Cancel</button><button class="btn gold" data-do="go">Reset to zero</button>`,
+    on: { async backup(a, b, sh) { try { if (await saveBackup()) toast("Backup saved"); } catch (e) { sh.say(say(e)); } }, go(a, b, sh) { const f = async () => { const st = await sh.run(b, "One moment…", () => call("bring", { clean: true })); if (st) { S.sel = null; UI.filter = "all"; UI.cat = UI.quick = ""; lastAch = null; settle(st, "Everything is at zero"); } }; if (own) twice(b, "Tap again: delete everything", f); else f(); } }
+  });
+}
+/* the code that opens this kingdom when the PIN is forgotten */
+async function codeSheet() {
+  let code; try { code = await Store.rescueCode(); } catch (e) { return toast(say(e)); }
+  openSheet({ title: "Your rescue code", note: "Write it down and keep it away from this device. If you forget your PIN, press Forgot? and type this code. It is shown only now. A new code makes the old one useless.", body: `<div class="codebox">${code}</div>`, foot: `<button class="btn" data-do="copy">Copy</button><button class="btn gold" data-do="close">I wrote it down</button>`, on: { copy(a, b) { copyText(code).then(ok => { b.textContent = ok ? "Copied ✓" : "Not allowed here"; }); } } }); drawAdvice();
+}
+
+/* =====================================================================
    9. PIN AND LOCK
    ===================================================================== */
 let pad = null;
@@ -1721,19 +1812,44 @@ function loginCard(mode, msg) {
   document.body.appendChild(ov); draw(msg); hold(); landGate();
   $(".sheet", ov).focus({ preventScroll: true });
 }
+/* The very first start without a login: how do you want to begin? */
+const onPhone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1), installed = () => navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
+function startCard(msg) {
+  if (pad) pad.close(); const ov = document.createElement("div"); ov.className = "ov lockov";
+  ov.innerHTML = `<div class="sheet lock start" role="dialog" aria-modal="true" aria-label="Welcome to My Finance Kingdom" tabindex="-1"><div class="castle" aria-hidden="true">🏰</div><div class="source"></div></div>`;
+  const el = $(".source", ov), me = pad = { start: true, close() { ov.remove(); if (pad === me) pad = null; hold(); } }, choose = words => {
+    el.innerHTML = `<h2>My Finance Kingdom</h2><p class="note">How do you want to start?</p>${wayButtons(["sample", "excel", "google", "zero"], w => `data-w="${w}"`)}<div class="err" role="alert"></div><button type="button" class="link slim" data-w="backup">I have a backup</button>${Store.kind === "device" && onPhone && !installed() ? `<p class="hint">For your own numbers first press <b>Share</b>, <b>Add to Home Screen</b>, and open it from there. Safari forgets pages you rarely visit.</p>` : ""}`;
+    $(".err", el).textContent = words || ""; landFit();
+    el.onclick = async e => {
+      const b = e.target.closest("[data-w]"), w = b && b.dataset.w; if (!w) return; if (w === "zero") return pinPad("create", {}); if (w !== "sample") return source(el, w, { back: () => choose(), use: [["Continue", "gold", p => pinPad("create", { save: p })]] });
+      b.disabled = true; try { const p = await Sample.load(); if (pad === me) pinPad("create", { save: p, once: true }); } catch (x) { if (pad === me) choose(say(x)); }
+    };
+  };
+  document.body.appendChild(ov); choose(msg); hold(); landGate(); $(".sheet", ov).focus({ preventScroll: true });
+}
+/* The PIN is forgotten, and there is no login that could help */
+function forgotCard() {
+  if (pad) pad.close(); const ov = document.createElement("div"), device = Store.kind === "device"; ov.className = "ov lockov";
+  ov.innerHTML = `<form class="sheet lock login" role="dialog" aria-modal="true" aria-label="Forgot your PIN" tabindex="-1" novalidate><div class="castle" aria-hidden="true">🏰</div><h2>Forgot your PIN?</h2>${device ? `<p class="note">Type your rescue code. Then you choose a new PIN, and all your numbers are still there.</p><div class="fgrid"><label class="f wide">Rescue code<input data-f="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH-JKMN" maxlength="20"></label></div><div class="err" role="alert"></div><button class="btn gold" type="submit">Open with the code</button><button class="link" type="button" data-k="over">I have no code: start all over</button>` : `<p class="note">Your kingdom lies on the computer that runs it. Go there, stop it with Ctrl + C, and type:</p><div class="codebox" style="font-size:17px;letter-spacing:0">node start.js new-pin</div><p class="note">Then start it again and choose a new PIN. All your numbers stay.</p><div class="err" role="alert"></div>`}<button class="link" type="button" data-k="pin">Back to the PIN</button></form>`;
+  const me = pad = { close() { ov.remove(); if (pad === me) pad = null; hold(); } }, over = $('[data-k="over"]', ov);
+  $('[data-k="pin"]', ov).addEventListener("click", () => pinPad("enter")); if (over) over.addEventListener("click", () => twice(over, "Tap again: deletes everything here", () => { Store.forget(); startCard("Everything here is cleared. A backup brings your numbers back."); }));
+  $("form", ov).addEventListener("submit", async e => { e.preventDefault(); const b = $(".gold", ov); if (!b || b.disabled) return; const code = val(ov, "code"), err = w => { $(".err", ov).textContent = w; }; if (!code) return err("Type the code first."); b.disabled = true; err(""); try { const r = await Store.rescue(code); if (pad !== me) return; if (r.ok) return pinPad("create", { back: false }); err(r.wait ? `Too many wrong tries. Wait ${plural(r.wait, "minute")}.` : r.left ? `That is not the code. ${r.left} ${r.left === 1 ? "try" : "tries"} left.` : "That is not the code."); } catch (x) { err(say(x)); } b.disabled = false; });
+  document.body.appendChild(ov); hold(); landGate(); $(".sheet", ov).focus({ preventScroll: true });
+}
 /* The login of this device has ended: here, or because you signed out. Nothing of the numbers stays on the screen. */
 function signedOut() {
-  if (pad && pad.login) return;
+  if (pad && (pad.login || pad.start)) return;
   S.locked = true; S.st = null; S.months = {}; S.sel = null; S.drawn = ""; UI.quick = UI.quickId = ""; NET.run += 1; NET.state = "ok";
   sheets.slice().forEach(x => x.close()); partyOver();
   document.body.classList.add("locked"); $("#app").innerHTML = ""; landClear();
-  loginCard("login");
+  if (Store.kind === "cloud") loginCard("login"); else startCard();
 }
-function pinPad(mode) {
-  if (pad) pad.close();
+/* first: at the first start, {save: the numbers to begin with, once: a PIN for the sample entries is typed only once} */
+function pinPad(mode, first = null) {
+  if (pad) pad.close(); const local = Store.kind !== "cloud";
   const SAY = {
-    enter: [Store.sample ? ["The sample kingdom", "Look around first: type any four digits."] : ["Enter your PIN", "My Finance Kingdom is locked."]],
-    create: [["Choose a PIN", "4 digits. You type it each time you open the app."], ["Type it once more", "Just to be sure."]],
+    enter: [["Enter your PIN", "Your kingdom is locked."]],
+    create: first && first.once ? [["Choose any 4 digits", "They are the PIN of your kingdom."]] : [["Choose a PIN", "4 digits. You type it each time you open the app."], ["Type it once more", "Just to be sure."]],
     change: [["Your PIN now", "Type the old one first."], ["New PIN", "4 digits."], ["New PIN once more", "Just to be sure."]]
   };
   const ov = document.createElement("div");
@@ -1741,7 +1857,7 @@ function pinPad(mode) {
   ov.className = `ov lockov${mode === "change" ? " change" : ""}`;
   ov.innerHTML = `<div class="sheet lock" role="dialog" aria-modal="true" aria-label="PIN" tabindex="-1"><div class="castle" aria-hidden="true">🏰</div><h2></h2><p class="note" style="min-height:18px;margin:6px 0 0"></p>
     <div class="dots" role="img">${"<i></i>".repeat(4)}</div><div class="err" role="alert"></div>
-    <div class="pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button type="button" data-k="${n}">${n}</button>`).join("")}<button type="button" class="txt" data-k="${mode === "change" ? "cancel" : "help"}">${mode === "change" ? "Cancel" : "Forgot?"}</button><button type="button" data-k="0">0</button><button type="button" data-k="back" aria-label="Delete the last digit">⌫</button></div></div>`;
+    <div class="pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button type="button" data-k="${n}">${n}</button>`).join("")}<button type="button" class="txt" data-k="${mode === "change" ? "cancel" : local && first && first.back !== false ? "start" : "help"}">${mode === "change" ? "Cancel" : local && first && first.back !== false ? "Back" : "Forgot?"}</button><button type="button" data-k="0">0</button><button type="button" data-k="back" aria-label="Delete the last digit">⌫</button></div></div>`;
   const draw = (msg, note) => {
     $("h2", ov).textContent = SAY[mode][step][0];
     $(".note", ov).textContent = note || SAY[mode][step][1];
@@ -1750,12 +1866,12 @@ function pinPad(mode) {
     $(".dots", ov).setAttribute("aria-label", `${pin.length} of 4 digits`);
     $(".dots", ov).classList.toggle("wait", busy); $(".pad", ov).classList.toggle("wait", busy);
     if (mode !== "change") landLamps(pin.length);
-    const help = $('[data-k="help"]', ov); if (help) help.style.visibility = mode === "create" || Store.sample ? "hidden" : "";
+    const help = $('[data-k="help"]', ov); if (help) help.style.visibility = mode === "create" ? "hidden" : "";
   };
   const fail = msg => { pin = ""; busy = false; draw(msg); const s = $(".sheet", ov); s.classList.remove("shake"); void s.offsetWidth; s.classList.add("shake"); };
   const full = async () => {
     const last = step === SAY[mode].length - 1;
-    if (mode !== "enter" && last && pin !== got[step - 1]) { step -= 1; got.length = step; return fail("Those two were different. Try again."); }
+    if (mode !== "enter" && last && step && pin !== got[step - 1]) { step -= 1; got.length = step; return fail("Those two were different. Try again."); }
     got[step] = pin;
     if (!last) { step += 1; pin = ""; return draw(); }
     busy = true; draw("", mode === "enter" ? "Opening your kingdom…" : mode === "create" ? "Setting up your kingdom…" : "Saving…");
@@ -1763,6 +1879,7 @@ function pinPad(mode) {
       const r = mode === "change" ? await call("changePin", got[0], got[1]) : await call(mode === "create" ? "createPin" : "unlock", pin);
       if (pad !== me) return;
       if (r.ok && mode === "change") { me.close(); return toast("PIN changed"); }
+      if (r.ok && first && first.save) { try { r.state = await call("bring", first.save); } catch (e) { toast(say(e)); } if (pad !== me) return; }
       if (r.ok) return opened(r);
       const msg = r.wait ? `Too many wrong tries. Wait ${plural(r.wait, "minute")}.` : r.left ? `Wrong PIN. ${r.left} ${r.left === 1 ? "try" : "tries"} left.` : r.exists ? "You already have a PIN. Enter it." : r.create ? "" : "That did not work. Try again.";
       if (r.exists) mode = "enter"; if (r.create) mode = "create";
@@ -1773,7 +1890,8 @@ function pinPad(mode) {
   const press = k => {
     if (busy) return;
     if (k === "cancel") return me.close();
-    if (k === "help") return loginCard("forgot");
+    if (k === "help") return local ? forgotCard() : loginCard("forgot");
+    if (k === "start") return startCard();
     if (k === "back") { pin = pin.slice(0, -1); return draw(); }
     if (pin.length < 4) { pin += k; draw(); if (pin.length === 4) { busy = true; setTimeout(() => { busy = false; full(); }, 130); } }
   };
@@ -1813,6 +1931,7 @@ async function press(b, f) {
 }
 const ACT = {
   month(k) { if (!S.months[k]) return; S.sel = k; UI.filter = "all"; UI.cat = ""; UI.all = UI.kinds = false; render(); },
+  way: w => (w === "sample" ? sampleSheet() : sourceSheet(w)), reset: resetSheet, reread, rescue: codeSheet, async backup() { try { if (await saveBackup()) toast("Backup saved"); } catch (e) { toast(say(e)); } },
   start: openMonth, edit: openMonth, add: () => entrySheet(null), settings, muse, refresh,
   asset: assetSheet, prices: priceSheet, chest: chestSheet, report: reportSheet, year: yearSheet, find: findSheet, reminders,
   pieces() { UI.pieces = true; render(); },
@@ -1885,9 +2004,9 @@ document.body.classList.add("locked"); LAND.can = landCan();
 if (LAND.can && (new URLSearchParams(location.search).get("view") || memo.get("view")) !== "plain") landView(true);
 Store.onSignedOut(() => signedOut());
 Store.signedIn().then(yes => { 
-  if (!yes) return loginCard("login");
+  if (!yes) return Store.kind === "cloud" ? loginCard("login") : startCard();
   pinPad("enter"); const first = pad;
   /* signed in, but the app was closed before a PIN was chosen */
   Store.door().then(d => { if (!d.pin && pad === first) pinPad("create"); }, e => { if (/SIGNED_OUT/.test(e.message) && pad === first) signedOut(); });
-}, () => loginCard("login"));
+}, e => (Store.kind === "cloud" ? loginCard("login") : startCard(say(e))));
 })();

@@ -4,7 +4,7 @@
   "description": "Tests with invented data. Only for whoever changes the code: nothing here goes to Vercel or Supabase.",
   "scripts": {
     "test": "npm run test:app && npm run test:world",
-    "test:app": "node --test app.test.js database.test.js forms.test.js more.test.js rules.test.js sample.test.js screen.test.js setup.test.js sheet.test.js width.test.js",
+    "test:app": "node --test app.test.js database.test.js forms.test.js google.test.js home.test.js list.test.js more.test.js rules.test.js sample.test.js screen.test.js setup.test.js sheet.test.js start.test.js width.test.js",
     "test:world": "node --test world.test.js"
   },
   "devDependencies": {

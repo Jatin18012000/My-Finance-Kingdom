@@ -5,7 +5,8 @@
  */
 (function (root) {
 'use strict';
-const ZONE = 'Asia/Kolkata', DAYS_BACK = 1830, DAYS_AHEAD = 400; /* a day further away than this is a typing slip */
+/* a day begins and ends where the device is. The tests, which run without a page, count in Indian time. */
+const ZONE = (typeof process === 'object' && process.env && process.env.KINGDOM_ZONE) || (root && root.document && Intl.DateTimeFormat().resolvedOptions().timeZone) || 'Asia/Kolkata', DAYS_BACK = 1830, DAYS_AHEAD = 400; /* a day further away than this is a typing slip */
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const TYPES = ['income', 'bonus', 'carry', 'emi', 'card', 'bill', 'daily', 'oneoff', 'invest'];
 /* The kinds of everyday spending to begin with. A new one you type is offered from then on. */
@@ -112,7 +113,8 @@ function config(data) {
     allies: (data.allies || []).filter(a => a && a.name).map(a => ({ name: a.name, amt: num_(a.amt), dir: a.dir === 'out' ? 'out' : 'in', note: a.note || '', since: isMonth(a.since) ? a.since : '' })),
     limits: (data.limits || []).filter(l => l && l.c && num_(l.a) > 0).map(l => ({ c: l.c, a: num_(l.a) })),
     chests: (data.chests || []).filter(c => c && c.name && num_(c.target) > 0).map(c => ({ id: c.id, name: c.name, icon: c.icon || '🎁', target: num_(c.target), saved: num_(c.saved), by: isMonth(c.by) ? c.by : '' })),
-    assets: (data.assets || []).filter(a => a && ASSETS[a.kind]), prices: Object.assign({ gold: 0, silver: 0, on: '' }, data.prices), worth: data.worth || {}
+    assets: (data.assets || []).filter(a => a && ASSETS[a.kind]), prices: Object.assign({ gold: 0, silver: 0, on: '' }, data.prices), worth: data.worth || {},
+    sample: !!data.sample, sheet: data.sheet && data.sheet.kind ? data.sheet : null /* the sample entries, and the sheet the numbers came from */
   };
 }
 const emiOf = (cfg, name) => (cfg.emis.find(x => sameName_(x.name, name)) || {}).id || '';
@@ -203,6 +205,8 @@ const WORDS = {
   Shopping: 'shirt tshirt jeans clothes shoes dress amazon flipkart myntra shopping meesho ajio bag watch', Health: 'medicine medicines doctor pharmacy hospital gym tablet tablets checkup haircut salon',
   Fun: 'movie cinema netflix game games party concert match spotify hotstar', Other: ''
 };
+/* The kind of a thing by its name: one of yours, or by the words above. */
+function kindFor(name, cats = CATS) { const list = plain_(name).split(' '); return cats.find(c => list.includes(plain_(c))) || Object.keys(WORDS).find(c => WORDS[c].split(' ').some(w => list.includes(w))) || 'Other'; }
 function oneLine(words, st) {
   let s = ' ' + String(words || '').trim().replace(/\s+/g, ' ') + ' ', d = st.today, via = '', m;
   const cut = (re, f) => { m = re.exec(s); if (m) { s = s.replace(re, ' '); f(m); } };
@@ -222,8 +226,8 @@ function oneLine(words, st) {
   if (/^(salary|income)$/i.test(n)) return { a, d, n: n.replace(/^./, c => c.toUpperCase()), t: 'income' };
   if (isPf_(n) || /\b(sip|ppf|nps|mutual fund|shares?|stocks?)\b/i.test(n)) return { a, d, n, t: 'invest' };
   if (via) out.via = via;
-  const old = Object.keys(st.entries).sort().reverse().flatMap(x => st.entries[x].slice().reverse()).find(e => e.t === 'daily' && same(e.n)), list = plain_(n).split(' ');
-  out.c = old ? old.c : st.cats.find(c => list.includes(plain_(c))) || Object.keys(WORDS).find(c => WORDS[c].split(' ').some(w => list.includes(w))) || 'Other';
+  const old = Object.keys(st.entries).sort().reverse().flatMap(x => st.entries[x].slice().reverse()).find(e => e.t === 'daily' && same(e.n));
+  out.c = old ? old.c : kindFor(n, st.cats);
   out.n = sameName_(out.c, n) ? '' : n;
   return out;
 }
@@ -368,12 +372,21 @@ function withWorth(raw, p, now = Date.now()) {
   return !t.treasury.any || (t.cfg.worth[k] === net) ? p : { ...p, settings: { ...p.settings, worth: { ...t.cfg.worth, [k]: net } } };
 }
 
+/* One save where there is no database: on this device, or on your own computer. It does what kingdom_save() does in supabase/setup.sql, and a test compares the two. */
+function saved(raw, p, now = Date.now()) {
+  p = withWorth(raw, p, now);
+  const names = p.renames || [], name = (t, n) => { const r = t === 'emi' && names.find(x => x.was.includes(n)); return r ? r.now : ''; };
+  const old = !names.length ? raw : { ...raw, entries: raw.entries.map(e => (name(e.t, e.n) ? { ...e, n: name(e.t, e.n) } : e)), months: Object.fromEntries(Object.entries(raw.months).map(([k, l]) => [k, l.map(x => (name(x.t, x.e || x.n) ? { ...x, e: name(x.t, x.e || x.n) } : x))])) };
+  const { settings, months, entries } = applied(old, p);
+  return { made: Math.max(now, (raw.made || 0) + 1), pulse: (raw.pulse || 0) + 1, settings, months, entries }; /* always newer than before, even when the clock was set back */
+}
+
 /* ===== a copy of everything, to keep or to bring back ===== */
 
 function backup(raw) { return { app: 'my-finance-kingdom', version: 1, saved: new Date().toISOString(), settings: raw.settings || {}, months: raw.months || {}, entries: raw.entries || [] }; }
 function restorePatch(text) {
   let b = null; try { b = JSON.parse(text); } catch (e) { /* not a backup */ }
-  const obj = x => !!x && typeof x === 'object' && !Array.isArray(x);
+  const obj = x => !!x && typeof x === 'object' && !Array.isArray(x); if (obj(b) && obj(b.raw)) b = { app: b.app, version: b.version, ...b.raw }; /* a copy that the server on your own computer made */
   if (!obj(b) || b.app !== 'my-finance-kingdom' || b.version !== 1 || !obj(b.settings) || !obj(b.months) || !Array.isArray(b.entries) || !Object.keys(b.months).every(isMonth) || !Object.values(b.months).every(Array.isArray)) throw new Error('NO_BACKUP');
   return { clean: true, settings: b.settings, months: b.months, entries: b.entries.map(({ id, d, n, a, t, c, part, top, via, added }) => ({ id, d, n, a, t, c, part, top, via, added })) };
 }
@@ -417,6 +430,6 @@ function museText(s) { return museLines_(s).map(l => (l[1] ? l[0].trim() + ': ' 
 function sum_(list, f) { return list.reduce((a, x) => a + (f(x) || 0), 0); }
 
 const Kingdom = { num_, plain_, core_, sameName_, isPf_, NO_NAME_, ADDS_UP_, tally_, calc_, today, addDays, state, monthPatch, entryPatch, settingsPatch, backup, restorePatch, museText,
-  onCard_, ASSETS, PURITY, VIA, kindsOf, oneLine, game, weekQuests, mondayOf, dueDays, calendarFile, report, search, applied, withWorth, rupees_ };
+  onCard_, ASSETS, PURITY, VIA, kindsOf, oneLine, game, weekQuests, mondayOf, dueDays, calendarFile, report, search, applied, withWorth, saved, kindFor, rupees_ };
 if (typeof module === 'object' && module.exports) module.exports = Kingdom; else root.Kingdom = Kingdom;
 })(this);

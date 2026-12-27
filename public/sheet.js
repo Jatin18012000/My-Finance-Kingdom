@@ -1,6 +1,8 @@
 /**
- * MY FINANCE KINGDOM: reads a budget sheet (data/my-finance-sheet.xlsx, filled in with Excel, Google Sheets or Numbers).
- * It is read here on the device and sent nowhere. A row that cannot be understood is named with its tab and number, and then nothing is changed.
+ * MY FINANCE KINGDOM: reads the numbers of a sheet from Excel, Google Sheets or Numbers. Two kinds work:
+ *   our own sheet (sheet/my-finance-sheet.xlsx). A row that cannot be understood is named with its tab and number, and then nothing is changed.
+ *   any list with a date and an amount in each row, for example an expense list or a statement. Rows without them are left out, and counted.
+ * It is read here on the device.
  */
 (function (root) {
 'use strict';
@@ -53,13 +55,16 @@ async function tables(bytes) {
 const plain = s => K.plain_(String(s == null ? '' : s).replace(/\([^)]*\)/g, ' ')), blank = v => v === undefined || v === null || String(v).trim() === '';
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'], two = n => String(n).padStart(2, '0');
 const real = (y, m, d) => { const s = `${y}-${two(m)}-${two(d)}`, t = new Date(s + 'T00:00:00Z'); return m >= 1 && m <= 12 && !isNaN(t) && t.toISOString().slice(0, 10) === s ? s : ''; };
-/* A day: a real date of the sheet, "3 Dec 2026", "2026-12-03", or "03/12/2026" with the day first, as in India. */
-function dayOf(v, shift) {
+/* A day: a real date of the sheet, "3 Dec 2026", "Dec 3, 2026", "2026-12-03", or "03/12/2026" with the day first, as in India (us: with the month first). A time behind it does not matter. */
+const TIME = /[\s,t]+\d{1,2}[:.]\d\d(?:[:.]\d\d)?(?:\.\d+)?\s*(?:[ap]\.?m\.?)?\s*(?:z|ist|[+-]\d\d:?\d\d)?$/, SLASH = /^(\d{1,2})[-/.](\d{1,2})[-/.](20\d\d|\d\d)$/, year = y => (y.length === 2 ? '20' + y : y);
+const tidy = v => String(v).trim().toLowerCase().replace(TIME, '').replace(/^(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?,?\s+/, '');
+function dayOf(v, shift, us) {
   if (typeof v === 'number') return v + shift > 20000 && v + shift < 80000 ? new Date((Math.floor(v + shift) - 25569) * 864e5).toISOString().slice(0, 10) : '';
-  const s = String(v).trim().toLowerCase(); let m;
-  if ((m = /^(20\d\d)[-/.](\d{1,2})[-/.](\d{1,2})(?:[t ].*)?$/.exec(s))) return real(m[1], +m[2], +m[3]);
-  if ((m = /^(\d{1,2})[-/.](\d{1,2})[-/.](20\d\d|\d\d)$/.exec(s))) return real(m[3].length === 2 ? '20' + m[3] : m[3], +m[2], +m[1]);
-  if ((m = /^(\d{1,2})(?:st|nd|rd|th)?[\s-]+([a-z]{3})[a-z]*\.?[\s,-]+(20\d\d|\d\d)$/.exec(s))) return real(m[3].length === 2 ? '20' + m[3] : m[3], MONTHS.indexOf(m[2]) + 1, +m[1]);
+  const s = tidy(v); let m;
+  if ((m = /^(20\d\d)[-/.](\d{1,2})[-/.](\d{1,2})$/.exec(s))) return real(m[1], +m[2], +m[3]);
+  if ((m = SLASH.exec(s))) return us ? real(year(m[3]), +m[1], +m[2]) : real(year(m[3]), +m[2], +m[1]);
+  if ((m = /^(\d{1,2})(?:st|nd|rd|th)?[\s-]+([a-z]{3})[a-z]*\.?[\s,-]+(20\d\d|\d\d)$/.exec(s))) return real(year(m[3]), MONTHS.indexOf(m[2]) + 1, +m[1]);
+  if ((m = /^([a-z]{3})[a-z]*\.?[\s-]+(\d{1,2})(?:st|nd|rd|th)?[\s,-]+(20\d\d|\d\d)$/.exec(s))) return real(year(m[3]), MONTHS.indexOf(m[1]) + 1, +m[2]);
   return '';
 }
 /* A month: "Dec 2026", "December 2026", "Dec-26", "2026-12", "12/2026", or any day in it. */
@@ -106,12 +111,65 @@ function rowsOf(book, tab) {
   return { tab: key, at: {}, rows: [] };
 }
 
+/* ===== somebody's own list: a date and an amount in each row ===== */
+
+const LIST = {
+  day: ['date', 'day', 'transaction date', 'txn date', 'tran date', 'value date', 'posting date', 'when'], name: ['description', 'details', 'narration', 'particulars', 'transaction details', 'transaction remarks', 'name', 'what', 'item', 'expense', 'merchant', 'paid to', 'note', 'notes', 'remarks', 'title'],
+  amt: ['amount', 'amt', 'price', 'cost', 'total', 'value', 'rs', 'inr', 'rupees', 'spent'], out: ['debit', 'withdrawal', 'withdrawals', 'withdrawal amt', 'withdrawal amount', 'debit amount', 'dr', 'money out', 'paid out', 'expenses'], in: ['credit', 'deposit', 'deposits', 'deposit amt', 'deposit amount', 'credit amount', 'cr', 'money in', 'received', 'income'],
+  type: ['type', 'transaction type', 'income expense', 'cr dr', 'dr cr', 'debit credit'], kind: ['category', 'kind', 'group', 'tag', 'expense type', 'head'], via: ['paid with', 'payment mode', 'mode', 'payment method', 'method', 'account']
+};
+const isIn = w => /^(credit|credited|cr|deposit|money in|received|refund)$/.test(plain(w)), isOut = w => /^(debit|debited|dr|withdrawal|money out|paid|expenses?|spent)$/.test(plain(w));
+/* What a row is when nothing says so: by the name of its tab, or by its own words. */
+const BY_TAB = [[/\b(income|incomes|earnings?|salary|received)\b/, 'in'], [/\b(invest\w*|sips?|savings|mutual funds?|stocks|shares)\b/, 'invest'], [/\b(bills?|rent|fixed)\b/, 'bill']], BY_NAME = [[/\b(sip|ppf|nps|mutual funds?|zerodha|groww|kuvera)\b/, 'invest'], [/\b(emi|loan|rent|electricity|broadband|wifi|insurance|premium|maintenance|tuition|school fees?|postpaid|lic)\b/, 'bill']];
+const byWords = (list, words) => (list.find(([re]) => re.test(plain(words))) || [])[1] || '';
+const signOf = e => [e.d, e.t, Math.round(e.a * 100), plain(e.n)].join('|'); /* two entries with the same sign are one and the same */
+/* minus, (500) and "500 Dr" are money that went out */
+const money = v => { if (typeof v === 'number') return v; const s = String(v).trim().replace(/[\u2212\u2013]/g, '-'), n = /\d/.test(s) ? K.num_(s) : 0; return /^\(.*\)$/.test(s) || /\bdr\.?$/i.test(s) ? -Math.abs(n) : n; }, marked = v => typeof v === 'string' && /\d.*\b[cd]r\.?$/i.test(v.trim());
+
+/* The columns by their titles. */
+function titled(rows) {
+  for (let h = 0; h < Math.min(rows.length, 40); h++) {
+    const heads = (rows[h] || []).map(plain), at = {}; for (const [f, words] of Object.entries(LIST)) { const i = words.map(w => heads.indexOf(w)).find(x => x >= 0 && !Object.values(at).includes(x)); if (i !== undefined) at[f] = i; }
+    if (at.day !== undefined && (at.amt !== undefined || at.out !== undefined || at.in !== undefined)) return { h, at };
+  }
+  return null;
+}
+/* Without titles: one column of days, exactly one of amounts, and the longest words are the name. When that is not clear, nothing is guessed. */
+function untitled(rows, shift) {
+  const some = rows.filter(r => r && !r.every(blank)); if (some.length < 2) return null; const cols = [...Array(Math.max(...some.map(r => r.length))).keys()].map(i => some.map(r => r[i]).filter(v => !blank(v))), most = (i, f) => cols[i].length >= some.length / 2 && cols[i].filter(f).length >= cols[i].length * 0.7;
+  const isDate = v => (typeof v === 'number' ? v + shift >= 42000 && v + shift < 48000 : !!(dayOf(v, shift) || dayOf(v, shift, true))), isMoney = v => typeof v === 'number' || /^(?:rs\.?|inr|₹)?\s*[-(]?\s*(?:rs\.?|inr|₹)?\s*\d[\d,]*(?:\.\d+)?\)?\s*(?:\/-|dr\.?|cr\.?)?$/i.test(String(v).trim()), all = cols.map((c, i) => i);
+  const day = all.find(i => most(i, isDate)); if (day === undefined) return null; const amounts = all.filter(i => i !== day && most(i, isMoney)); if (amounts.length !== 1) return null;
+  const long = i => cols[i].reduce((n, v) => n + (typeof v === 'string' ? v.length : 0), 0), name = all.filter(i => i !== day && i !== amounts[0] && long(i)).sort((a, b) => long(b) - long(a))[0]; return { h: -1, at: { day, amt: amounts[0], ...(name === undefined ? {} : { name }) } };
+}
+/* Every tab with such a list is read. A row that stands in two tabs, for example in "December" and in "All", counts once. */
+function list(book, shift, now) {
+  const tabs = Object.entries(book).map(([tab, rows]) => ({ tab, rows, ...(titled(rows) || untitled(rows, shift) || {}) })).filter(t => t.at); if (!tabs.length) return null; const out = [], left = [], all = new Map(), read = [];
+  for (const { tab, rows, h, at } of tabs) {
+    const body = rows.slice(h + 1), cell = (r, f) => (at[f] === undefined || blank(r[at[f]]) ? '' : r[at[f]]), amounts = body.map(r => cell(r || [], 'amt')), signs = amounts.map(money), days = body.map(r => SLASH.exec(tidy(cell(r || [], 'day')))).filter(Boolean), before = out.length, mine = new Map();
+    const both = amounts.some(marked) || (signs.some(n => n < 0) && signs.some(n => n > 0)), us = days.some(m => +m[2] > 12) && !days.some(m => +m[1] > 12); /* a minus means spent only when the list has both. 12/21/2026 shows that the month comes first */
+    body.forEach((r, i) => {
+      if (!r || r.every(blank)) return; const d = cell(r, 'day') === '' ? '' : dayOf(cell(r, 'day'), shift, us), word = cell(r, 'type'), n = String(cell(r, 'name')).trim(), given = String(cell(r, 'kind')).trim(), known = word === '' ? '' : isIn(word) ? 'in' : isOut(word) ? 'out' : oneOf(TYPES, word), kind = given || (word !== '' && !known ? String(word).trim() : '');
+      const a = money(cell(r, 'amt')), spent = Math.abs(money(cell(r, 'out'))), came = Math.abs(money(cell(r, 'in'))), parts = spent || came ? [[spent, known && known !== 'in' ? known : 'out'], [came, known && known !== 'out' ? known : 'in']].filter(x => x[0]) : a ? [[Math.abs(a), known || (both ? (a > 0 ? 'in' : 'out') : byWords(BY_TAB, tab) || 'out')]] : [];
+      const ok = d && parts.length && parts.every(([amount, t]) => {
+        if (t === 'in') t = /\b(salary|sal|payroll|wages|stipend|pension)\b/i.test(`${n} ${kind}`) ? 'income' : 'bonus'; if (t === 'out') t = byWords(BY_NAME, `${n} ${kind}`) || 'daily';
+        try { const e = K.entryPatch({ id: '', d, a: amount, t, n: n || kind, c: kind || K.kindFor(n), via: oneOf(PAID, cell(r, 'via')) }, now).entries[0], s = signOf(e), c = (mine.get(s) || 0) + 1; mine.set(s, c); if (c > (all.get(s) || 0)) { all.set(s, c); out.push(e); } return true; } catch (e) { return false; }
+      });
+      if (!ok) left.push(tabs.length > 1 ? `${tab} ${h + 2 + i}` : h + 2 + i);
+    });
+    if (out.length > before || mine.size) read.push(tab);
+  }
+  out.forEach((e, i) => { e.id = `sheet-${String(i + 1).padStart(6, '0')}`; });
+  const found = { months: new Set(out.map(e => e.d.slice(0, 7))).size, lines: 0, entries: out.length, emis: 0, cards: 0, people: 0, owned: 0, chests: 0 }; if (!out.length) return { patch: null, found, problems: [`${tabs[0].tab}: no row has both a date and an amount.`], left };
+  return { patch: { clean: true, settings: {}, months: {}, entries: out }, found, problems: [], left, simple: read.join(', ') };
+}
+
 /* ===== the whole sheet ===== */
 
 /** bytes: the file. Gives {patch, found, problems}. patch is one save that replaces everything, or null when a row needs a look. */
 async function read(bytes, now = Date.now()) {
   const { out: book, shift } = await tables(new Uint8Array(bytes)), problems = [], bad = (t, r, words) => problems.push(`${t.tab}, row ${r.row}: ${words}`), get = name => rowsOf(book, TABS[name]) || { rows: [], none: true };
-  const T = Object.fromEntries(Object.keys(TABS).map(k => [k, get(k)])); if (Object.values(T).every(t => t.none)) throw new Error('NO_SHEET');
+  const T = Object.fromEntries(Object.keys(TABS).map(k => [k, get(k)])), ours = ['emis', 'months', 'days', 'owns', 'chests'].some(k => !T[k].none && Object.keys(T[k].at).length && plain(T[k].tab) === plain(TABS[k].name));
+  if (!ours) { const r = list(book, shift, now); if (r && (r.patch || Object.values(T).every(t => t.none))) return r; } if (Object.values(T).every(t => t.none)) throw new Error('NO_SHEET');
   const amount = (t, r, v, what, need) => { if (v === '') { if (need) bad(t, r, `${what} is missing.`); return 0; } const n = K.num_(v); if (!n && !/^[₹\s]*0/.test(String(v))) bad(t, r, `${what} "${v}" is not a number.`); if (Math.abs(n) >= 1e9) bad(t, r, `${what} ${v} is too big.`); return n; };
   const month = (t, r, v, what, need) => { if (v === '') { if (need) bad(t, r, `${what} is missing.`); return ''; } const k = monthOf(v, shift); if (!k) bad(t, r, `${what} "${v}" is not a month. Write it like Dec 2026.`); return k; };
   const day = (t, r, v, what, need) => { if (v === '') { if (need) bad(t, r, `${what} is missing.`); return ''; } const d = dayOf(v, shift); if (!d) bad(t, r, `${what} "${v}" is not a day. Write it like 3 Dec 2026.`); return d; };
@@ -154,9 +212,35 @@ async function read(bytes, now = Date.now()) {
   s.allies.forEach((a, i) => { a.since = people[i].since; }); /* what a person sends counts from the month in the sheet, or always */
   return { patch: { clean: true, settings: s, months: Object.assign({}, ...Object.keys(lines).map(k => K.monthPatch(k, lines[k]).months)), entries }, found, problems };
 }
+/* ===== a sheet that comes in on top of what is here, or once more ===== */
+
+const LISTS = { emis: (a, b) => K.sameName_(a.name, b.name), cards: (a, b) => K.sameName_(a.n, b.n), allies: (a, b) => a.dir === b.dir && K.sameName_(a.name, b.name), limits: (a, b) => K.sameName_(a.c, b.c), chests: (a, b) => K.sameName_(a.name, b.name), assets: (a, b) => a.kind === b.kind && plain(a.name) === plain(b.name) };
+/* An attached Google Sheet always has the same sign, whatever its link looks like. An Excel file gets a new one each time. */
+const seal = (from, now) => { if (from.kind !== 'google') return 'x' + now.toString(36); let h = 2166136261; for (const c of (/\/d\/(?:e\/)?([\w-]{20,})/.exec(from.link) || [0, String(from.link)])[1]) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return 'g' + h.toString(36); };
+/** Notes on everything in a save where it came from, so that later only this can be renewed. from: {kind: 'google', link} or {kind: 'excel', name}. */
+function mark(p, from, now = Date.now()) {
+  const s = seal(from, now), all = list => list.map(x => ({ ...x, s }));
+  return { ...p, settings: { ...p.settings, ...Object.fromEntries(Object.keys(LISTS).filter(f => (p.settings[f] || []).length).map(f => [f, all(p.settings[f])])), sheet: { ...from, s, at: new Date(now).toISOString() } }, months: Object.fromEntries(Object.entries(p.months).map(([k, l]) => [k, all(l)])), entries: p.entries.map(e => ({ ...e, id: e.id.replace(/^sheet-/, `sheet-${s}-`) })) };
+}
+/**
+ * Puts a marked save on top of what the app holds. What stands in the sheet wins. What was typed here, or came from another sheet, stays.
+ * What this very sheet had brought before and has no longer, goes. An entry with the same day, amount and name is not added twice.
+ * Gives {patch, added, same}: one save, how many entries are new, how many were here already.
+ */
+function join(raw, p) {
+  const from = p.settings.sheet, s = from.s, was = raw.settings || {}, entries = raw.entries || [], own = e => e.id.startsWith(`sheet-${s}-`), here = new Map(), had = new Set(entries.filter(own).map(e => e.id));
+  entries.filter(e => !own(e)).forEach(e => here.set(signOf(e), (here.get(signOf(e)) || 0) + 1)); const now = p.entries.filter(e => { const n = here.get(signOf(e)) || 0; if (n) here.set(signOf(e), n - 1); return !n; }), ids = new Set(now.map(e => e.id));
+  /* each new one takes the place of an old one with the same name, or stands at the end */
+  const merge = (old, fresh, same) => { const out = old.slice(), used = new Set(); fresh.forEach(f => { let i = out.findIndex((x, j) => !used.has(j) && same(x, f)); if (i < 0) i = out.push(f) - 1; else out[i] = f.id && out[i].id ? { ...f, id: out[i].id } : f; used.add(i); }); return out.filter((x, i) => used.has(i) || x.s !== s); };
+  const settings = { values: p.settings.values || {}, sheet: from.kind === 'excel' && (was.sheet || {}).kind === 'google' ? was.sheet : from }, months = {}, prices = p.settings.prices || {};
+  for (const [f, same] of Object.entries(LISTS)) { const old = was[f] || [], fresh = p.settings[f] || []; if (!fresh.length && !old.some(x => x.s === s)) continue; settings[f] = merge(old, fresh, same); const seen = new Set(); settings[f] = settings[f].map(x => { let id = x.id; while (id && seen.has(id)) id += '-2'; seen.add(id); return id === x.id ? x : { ...x, id }; }); }
+  if (prices.gold || prices.silver) settings.prices = { ...was.prices, ...(prices.gold ? { gold: prices.gold } : {}), ...(prices.silver ? { silver: prices.silver } : {}), on: prices.on };
+  for (const k of new Set([...Object.keys(raw.months || {}), ...Object.keys(p.months)])) { const old = (raw.months || {})[k] || [], fresh = p.months[k]; if (!fresh && !old.some(l => l.s === s)) continue; const lines = merge(old, fresh || [], (a, b) => a.t === b.t && K.sameName_(a.e || a.n, b.e || b.n)); months[k] = lines.length ? lines : null; }
+  return { patch: { settings, months, entries: now, gone: [...had].filter(id => !ids.has(id)) }, added: now.filter(e => !had.has(e.id)).length, same: p.entries.length - now.length };
+}
 /** "14 months, 3 EMIs, 9 entries" */
 const inWords = f => [[f.months, 'month'], [f.entries, 'entry', 'entries'], [f.emis, 'EMI'], [f.cards, 'card'], [f.people, 'person', 'people'], [f.owned, 'thing you own or owe', 'things you own or owe'], [f.chests, 'chest']].filter(x => x[0]).map(([n, one, many]) => `${n} ${n === 1 ? one : many || one + 's'}`).join(', ');
 
-const Sheet = { read, inWords, TABS, SETTINGS, TYPES, OWNS, PAID, tables };
+const Sheet = { read, mark, join, inWords, TABS, SETTINGS, TYPES, OWNS, PAID, tables };
 if (inNode) module.exports = Sheet; else root.Sheet = Sheet;
 })(this);
