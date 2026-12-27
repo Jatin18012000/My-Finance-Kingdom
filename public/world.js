@@ -12,7 +12,10 @@ const rgb = h => new T.Color(h); /* "#d9a93f" as linear light */
 /* =====================================================================
    1. LOADING
    ===================================================================== */
-async function fetched(name, how) { const r = await fetch(BASE + name + MADE); if (!r.ok) throw new Error(`${name}: ${r.status}`); return how(r); }
+/* About thirty files come at the same moment. When one of them gets lost on the way, or the server is too busy for it, it is asked for again: after 0.3, 0.9 and 2.7 seconds. */
+async function fetched(name, how) {
+  for (let i = 0; ; i++) try { const r = await fetch(BASE + name + MADE, i ? { cache: "reload" } : {}); if (!r.ok) throw new Error(`${name}: ${r.status}`); return await how(r); } catch (e) { if (i > 2) throw e; await new Promise(ok => setTimeout(ok, 300 * 3 ** i)); }
+}
 /** world.bin: gzip, then a table of contents and the numbers of every mesh (see models/bake.py) */
 async function models() {
   const all = new Uint8Array(await fetched("world.bin", r => new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()));
