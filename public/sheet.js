@@ -1,0 +1,162 @@
+/**
+ * MY FINANCE KINGDOM: reads a budget sheet (data/my-finance-sheet.xlsx, filled in with Excel, Google Sheets or Numbers).
+ * It is read here on the device and sent nowhere. A row that cannot be understood is named with its tab and number, and then nothing is changed.
+ */
+(function (root) {
+'use strict';
+const inNode = typeof module === 'object' && !!module.exports, K = inNode ? require('./rules.js') : root.Kingdom;
+
+/* ===== an .xlsx file is a zip of small XML files ===== */
+
+const unxml = s => s.replace(/&(?:#x([0-9a-f]+)|#(\d+)|(\w+));/gi, (x, hex, dec, name) => (hex ? String.fromCodePoint(parseInt(hex, 16)) : dec ? String.fromCodePoint(+dec) : { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }[name] || x));
+const attr = (s, name) => { const m = new RegExp(`(?:^|\\s)${name}="([^"]*)"`).exec(s); return m ? unxml(m[1]) : ''; };
+/* every <name ...>...</name> in a text, whatever letters some programs put in front of the name */
+const tags = (s, name) => [...s.matchAll(new RegExp(`<(?:\\w+:)?${name}(\\s[^>]*?)?(?:/>|>([\\s\\S]*?)</(?:\\w+:)?${name}>)`, 'g'))].map(m => ({ at: m[1] || '', in: m[2] || '' }));
+
+async function unzip(bytes) {
+  const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), text = new TextDecoder(), files = new Map(); let end = -1;
+  for (let i = bytes.length - 22; i >= 0 && i > bytes.length - 66000; i--) if (v.getUint32(i, true) === 0x06054b50) { end = i; break; }
+  if (end < 0) throw new Error('NO_SHEET');
+  for (let n = v.getUint16(end + 10, true), i = v.getUint32(end + 16, true); n > 0; n--) {
+    if (v.getUint32(i, true) !== 0x02014b50) throw new Error('NO_SHEET');
+    const how = v.getUint16(i + 10, true), size = v.getUint32(i + 20, true), name = v.getUint16(i + 28, true), at = v.getUint32(i + 42, true), from = at + 30 + v.getUint16(at + 26, true) + v.getUint16(at + 28, true);
+    files.set(text.decode(bytes.subarray(i + 46, i + 46 + name)), { how, data: bytes.subarray(from, from + size) }); i += 46 + name + v.getUint16(i + 30, true) + v.getUint16(i + 32, true);
+  }
+  return async name => {
+    const f = files.get(name); if (!f) return '';
+    if (f.how === 0) return text.decode(f.data);
+    return new Response(new Blob([f.data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+  };
+}
+/* {tab name: [[cell, cell, ...], ...]}, numbers as numbers, everything else as text */
+async function tables(bytes) {
+  const file = await unzip(bytes), book = await file('xl/workbook.xml'); if (!book) throw new Error('NO_SHEET');
+  const links = Object.fromEntries(tags(await file('xl/_rels/workbook.xml.rels'), 'Relationship').map(r => [attr(r.at, 'Id'), attr(r.at, 'Target').replace(/^\/?(?:xl\/)?/, 'xl/')]));
+  const words = s => tags(s.replace(/<(?:\w+:)?rPh[\s\S]*?<\/(?:\w+:)?rPh>/g, ''), 't').map(t => unxml(t.in)).join(''), shared = tags(await file('xl/sharedStrings.xml'), 'si').map(s => words(s.in));
+  const colOf = ref => [...ref.replace(/[^A-Z]/g, '')].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0) - 1, out = {}, from1904 = /date1904="(?:1|true)"/.test(book);
+  for (const s of tags(book, 'sheet')) {
+    const rows = []; let r = -1;
+    for (const row of tags(await file(links[attr(s.at, '(?:\\w+:)?id')]), 'row')) {
+      r = attr(row.at, 'r') ? +attr(row.at, 'r') - 1 : r + 1; const cells = rows[r] = []; let c = -1;
+      for (const x of tags(row.in, 'c')) {
+        c = attr(x.at, 'r') ? colOf(attr(x.at, 'r')) : c + 1; const kind = attr(x.at, 't'), v = (tags(x.in, 'v')[0] || {}).in;
+        cells[c] = kind === 's' ? shared[+v] || '' : kind === 'inlineStr' ? words(x.in) : kind === 'str' ? unxml(v || '') : kind === 'b' ? (v === '1' ? 'yes' : 'no') : kind === 'e' || v === undefined || v === '' ? '' : Number(v);
+      }
+    }
+    out[attr(s.at, 'name')] = rows;
+  }
+  return { out, shift: from1904 ? 1462 : 0 };
+}
+
+/* ===== from cells to amounts, days and months ===== */
+
+const plain = s => K.plain_(String(s == null ? '' : s).replace(/\([^)]*\)/g, ' ')), blank = v => v === undefined || v === null || String(v).trim() === '';
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'], two = n => String(n).padStart(2, '0');
+const real = (y, m, d) => { const s = `${y}-${two(m)}-${two(d)}`, t = new Date(s + 'T00:00:00Z'); return m >= 1 && m <= 12 && !isNaN(t) && t.toISOString().slice(0, 10) === s ? s : ''; };
+/* A day: a real date of the sheet, "3 Dec 2026", "2026-12-03", or "03/12/2026" with the day first, as in India. */
+function dayOf(v, shift) {
+  if (typeof v === 'number') return v + shift > 20000 && v + shift < 80000 ? new Date((Math.floor(v + shift) - 25569) * 864e5).toISOString().slice(0, 10) : '';
+  const s = String(v).trim().toLowerCase(); let m;
+  if ((m = /^(20\d\d)[-/.](\d{1,2})[-/.](\d{1,2})(?:[t ].*)?$/.exec(s))) return real(m[1], +m[2], +m[3]);
+  if ((m = /^(\d{1,2})[-/.](\d{1,2})[-/.](20\d\d|\d\d)$/.exec(s))) return real(m[3].length === 2 ? '20' + m[3] : m[3], +m[2], +m[1]);
+  if ((m = /^(\d{1,2})(?:st|nd|rd|th)?[\s-]+([a-z]{3})[a-z]*\.?[\s,-]+(20\d\d|\d\d)$/.exec(s))) return real(m[3].length === 2 ? '20' + m[3] : m[3], MONTHS.indexOf(m[2]) + 1, +m[1]);
+  return '';
+}
+/* A month: "Dec 2026", "December 2026", "Dec-26", "2026-12", "12/2026", or any day in it. */
+function monthOf(v, shift) {
+  const s = String(v).trim().toLowerCase(); let m;
+  if (typeof v !== 'number') {
+    if ((m = /^([a-z]{3})[a-z]*\.?[\s,'’-]*(20\d\d|\d\d)$/.exec(s)) && MONTHS.includes(m[1])) return `${m[2].length === 2 ? '20' + m[2] : m[2]}-${two(MONTHS.indexOf(m[1]) + 1)}`;
+    if ((m = /^(20\d\d)[-/.](\d{1,2})$/.exec(s)) && +m[2] >= 1 && +m[2] <= 12) return `${m[1]}-${two(+m[2])}`;
+    if ((m = /^(\d{1,2})[-/.](20\d\d)$/.exec(s)) && +m[1] >= 1 && +m[1] <= 12) return `${m[2]}-${two(+m[1])}`;
+  }
+  return dayOf(v, shift).slice(0, 7);
+}
+const yes = v => /^(y|yes|true|1|x|✓|✔|ha|haan)$/i.test(String(v == null ? '' : v).trim()), no = v => /^(n|no|false|0|nahi)$/i.test(String(v == null ? '' : v).trim());
+
+/* ===== the tabs and their columns. The first word of each list is the title in the sheet, the others are understood too. ===== */
+
+const TABS = {
+  settings: { name: 'Settings', cols: { what: ['What', 'Setting', 'Name'], value: ['Value', 'Amount', 'Number'] } },
+  emis: { name: 'EMIs', cols: { name: ['Name', 'EMI', 'Loan'], amt: ['A month', 'Amount', 'Amount a month', 'Monthly'], start: ['First month', 'Start', 'From'], end: ['Last month', 'End', 'Until'], due: ['Due day', 'Day'], by: ['Paid back by', 'By'], icon: ['Icon'] } },
+  cards: { name: 'Cards', also: ['Credit cards'], cols: { name: ['Name', 'Card'], due: ['Due day', 'Day'] } },
+  people: { name: 'People', cols: { name: ['Name', 'Person'], amt: ['A month', 'Amount', 'Amount a month'], dir: ['Who pays', 'Direction'], note: ['Note', 'What for'], since: ['Since', 'From'] } },
+  limits: { name: 'Limits', cols: { kind: ['Kind', 'Name'], amt: ['A month', 'Limit', 'Amount'] } },
+  months: { name: 'Month lines', also: ['Months', 'Monthly'], cols: { month: ['Month'], name: ['Name', 'What'], amt: ['Amount'], type: ['Type'], paid: ['Paid in full', 'Paid'], note: ['Note'] } },
+  days: { name: 'Entries', also: ['Daily', 'Days'], cols: { day: ['Day', 'Date'], name: ['Name', 'What'], amt: ['Amount'], type: ['Type'], kind: ['Kind', 'Category'], via: ['Paid with'], note: ['Note'] } },
+  owns: { name: 'Treasury', cols: { what: ['What', 'Kind'], name: ['Name'], grams: ['Grams', 'Weight'], purity: ['Purity'], paid: ['Paid', 'Put in'], extra: ['Making charges and GST', 'Making charges'], now: ['Worth today', 'Value', 'Balance'], rate: ['Interest %', 'Interest', 'Rate'], since: ['Since', 'Bought on', 'From'], until: ['Until', 'Ends on'], grows: ['EPF grows by itself', 'Grows'] } },
+  chests: { name: 'Chests', also: ['Treasure chests', 'Goals'], cols: { name: ['Name', 'Goal'], target: ['Target', 'Amount'], saved: ['Saved', 'Saved so far'], by: ['By month', 'By'], icon: ['Icon'] } }
+};
+const SETTINGS = [['dailyLimit', 'Daily limit a month', 'daily limit'], ['vaultTarget', 'Keep at least a month', 'keep at least'], ['emergencySaved', 'Emergency fund saved'], ['emergencyTarget', 'Emergency fund target'], ['investBefore', 'Invested before this app'], ['investTarget', 'Investment milestone'],
+  ['star1', '1 star from %', '1 star'], ['star2', '2 stars from %', '2 stars'], ['star3', '3 stars from %', '3 stars'], ['gold', 'Gold price for 1 gram', 'gold price'], ['silver', 'Silver price for 1 gram', 'silver price']];
+const TYPES = { income: 'Income, salary, rent received', bonus: 'Extra money in, bonus, refund, gift', carry: 'Carried over', emi: 'EMI, loan', card: 'Card bill, card, credit card', bill: 'Bill or support, bill, bills, support, fixed', daily: 'Everyday spending, everyday, daily, expense, spending', oneoff: 'One-off, one off, once', invest: 'Investment, invest, invested, sip, savings' };
+const OWNS = { gold: 'Gold', silver: 'Silver', funds: 'Funds and shares, funds, shares, mutual fund, mutual funds, stocks', pf: 'EPF PPF or NPS, epf, ppf, nps, pf', bank: 'Bank savings, bank, savings, cash', fd: 'FD or RD, fd, rd, fixed deposit', owe: 'Money I owe, owe, debt, borrowed' };
+const PAID = { upi: 'UPI, gpay, phonepe, paytm', cash: 'Cash', card: 'Card, credit card' };
+const oneOf = (list, v) => { const s = plain(v); return Object.keys(list).find(k => list[k].split(',').some(w => plain(w) === s)) || ''; }, title = list => Object.values(list).map(s => s.split(',')[0]).join(', ');
+
+/* The rows of one tab as {row, name: ..., amt: ...}. The titles may stand below some lines of text. */
+function rowsOf(book, tab) {
+  const names = [tab.name, ...(tab.also || [])].map(plain), key = names.map(n => Object.keys(book).find(k => plain(k) === n)).find(Boolean) || Object.keys(book).find(k => plain(k).startsWith(names[0] + ' ')); if (!key) return null;
+  const rows = book[key], want = Object.entries(tab.cols).map(([f, words]) => [f, words.map(plain)]);
+  for (let h = 0; h < Math.min(rows.length, 12); h++) {
+    const heads = (rows[h] || []).map(plain), at = {}; want.forEach(([f, words]) => { const i = words.map(w => heads.indexOf(w)).find(x => x >= 0 && !Object.values(at).includes(x)); if (i !== undefined) at[f] = i; });
+    if (Object.keys(at).length < 2) continue;
+    return { tab: key, at, rows: rows.slice(h + 1).map((r, i) => ({ row: h + 2 + i, ...Object.fromEntries(Object.entries(at).map(([f, c]) => [f, blank((r || [])[c]) ? '' : typeof r[c] === 'string' ? r[c].trim() : r[c]])) })).filter(r => Object.keys(at).some(f => r[f] !== '')) };
+  }
+  return { tab: key, at: {}, rows: [] };
+}
+
+/* ===== the whole sheet ===== */
+
+/** bytes: the file. Gives {patch, found, problems}. patch is one save that replaces everything, or null when a row needs a look. */
+async function read(bytes, now = Date.now()) {
+  const { out: book, shift } = await tables(new Uint8Array(bytes)), problems = [], bad = (t, r, words) => problems.push(`${t.tab}, row ${r.row}: ${words}`), get = name => rowsOf(book, TABS[name]) || { rows: [], none: true };
+  const T = Object.fromEntries(Object.keys(TABS).map(k => [k, get(k)])); if (Object.values(T).every(t => t.none)) throw new Error('NO_SHEET');
+  const amount = (t, r, v, what, need) => { if (v === '') { if (need) bad(t, r, `${what} is missing.`); return 0; } const n = K.num_(v); if (!n && !/^[₹\s]*0/.test(String(v))) bad(t, r, `${what} "${v}" is not a number.`); if (Math.abs(n) >= 1e9) bad(t, r, `${what} ${v} is too big.`); return n; };
+  const month = (t, r, v, what, need) => { if (v === '') { if (need) bad(t, r, `${what} is missing.`); return ''; } const k = monthOf(v, shift); if (!k) bad(t, r, `${what} "${v}" is not a month. Write it like Dec 2026.`); return k; };
+  const day = (t, r, v, what, need) => { if (v === '') { if (need) bad(t, r, `${what} is missing.`); return ''; } const d = dayOf(v, shift); if (!d) bad(t, r, `${what} "${v}" is not a day. Write it like 3 Dec 2026.`); return d; };
+  const type = (t, r, list, v, what) => { const k = oneOf(list, v); if (!k) bad(t, r, v === '' ? `${what} is missing.` : `${what} "${v}" is not known. Use one of: ${title(list)}.`); return k; };
+  const name = (t, r) => { if (r.name === '' || r.name === undefined) bad(t, r, 'the name is missing.'); return String(r.name); };
+
+  const settings = {}, prices = {};
+  T.settings.rows.forEach(r => { const s = SETTINGS.find(x => x.slice(1).some(w => plain(r.what).startsWith(plain(w)))); if (!s) return r.what === '' || r.value === '' ? undefined : bad(T.settings, r, `"${r.what}" is not a setting.`); if (r.value === '') return undefined; const n = amount(T.settings, r, r.value, r.what); if (s[0] === 'gold' || s[0] === 'silver') prices[s[0]] = n; else settings[s[0]] = n; return undefined; });
+  const stars = [settings.star1 ?? 10, settings.star2 ?? 20, settings.star3 ?? 30]; if (!(stars[0] > 0 && stars[0] < stars[1] && stars[1] < stars[2])) problems.push('Settings: each star needs a higher % than the one before it.');
+  const emis = T.emis.rows.map(r => { const e = { name: name(T.emis, r), amt: amount(T.emis, r, r.amt, 'the amount', true), end: month(T.emis, r, r.end, 'the last month', true), start: month(T.emis, r, r.start, 'the first month', true), dueDay: r.due, by: r.by, icon: r.icon }; if (e.start && e.end && e.end < e.start) bad(T.emis, r, `${e.name} ends before it starts.`); return e; });
+  emis.forEach((e, i) => { if (e.name && emis.some((x, j) => j < i && K.sameName_(x.name, e.name))) bad(T.emis, T.emis.rows[i], `there is another EMI called ${e.name}. Give each its own name.`); });
+  const cards = T.cards.rows.map(r => ({ n: name(T.cards, r), dueDay: r.due }));
+  const people = T.people.rows.map(r => ({ name: name(T.people, r), amt: amount(T.people, r, r.amt, 'the amount', true), dir: /i send|i pay|support|out|give/i.test(r.dir) ? 'out' : 'in', note: r.note, since: month(T.people, r, r.since === undefined ? '' : r.since, 'since') }));
+  const limits = T.limits.rows.map(r => { if (r.kind === '') bad(T.limits, r, 'the kind is missing.'); return { c: r.kind, a: amount(T.limits, r, r.amt, 'the limit', true) }; });
+  const chests = T.chests.rows.map((r, i) => ({ id: `own-chest${String(i + 1).padStart(3, '0')}`, name: name(T.chests, r), target: amount(T.chests, r, r.target, 'the target', true), saved: amount(T.chests, r, r.saved === undefined ? '' : r.saved, 'the saved amount'), by: month(T.chests, r, r.by === undefined ? '' : r.by, 'the month'), icon: r.icon }));
+  const assets = T.owns.rows.map((r, i) => {
+    if (/^(emis still to pay|on the card this month|net worth)$/.test(plain(r.what))) return null; /* sums in a sheet the app itself has written */
+    const kind = type(T.owns, r, OWNS, r.what, 'what it is'), f = n => (r[n] === undefined ? '' : r[n]), x = { id: `own-sheet${String(i + 1).padStart(4, '0')}`, kind, name: name(T.owns, r), on: day(T.owns, r, f('since'), 'since') }, paid = amount(T.owns, r, f('paid'), 'what you paid'), value = Math.abs(amount(T.owns, r, f('now'), 'the worth today'));
+    if (kind === 'gold' || kind === 'silver') Object.assign(x, { grams: amount(T.owns, r, f('grams'), 'the weight', true), purity: Math.round(K.num_(f('purity'))) || '', paid, extra: amount(T.owns, r, f('extra'), 'the making charges') });
+    else if (kind === 'fd') Object.assign(x, { value: paid || value, rate: amount(T.owns, r, f('rate'), 'the interest'), end: day(T.owns, r, f('until'), 'until') });
+    else Object.assign(x, { value, paid, epf: kind === 'pf' && yes(f('grows')) });
+    if (x.purity && !K.PURITY[kind][x.purity]) bad(T.owns, r, `purity ${x.purity} is not known for ${kind}. Use ${Object.keys(K.PURITY[kind]).join(', ')}.`);
+    if (kind && !(x.value || x.paid || x.grams)) bad(T.owns, r, 'how much is it worth?');
+    return x;
+  }).filter(Boolean);
+
+  const lines = {}; T.months.rows.forEach(r => {
+    const k = month(T.months, r, r.month, 'the month', true), t = type(T.months, r, TYPES, r.type, 'the type'), a = amount(T.months, r, r.amt, 'the amount', true), n = name(T.months, r); if (!k || !t) return;
+    (lines[k] = lines[k] || []).push({ n, a, t, e: t === 'emi' ? n : undefined, unpaid: t === 'card' && (no(r.paid) || /not paid/i.test(r.note || '')) });
+  });
+  const entries = []; T.days.rows.forEach((r, i) => {
+    const t = type(T.days, r, TYPES, r.type === undefined || r.type === '' ? 'daily' : r.type, 'the type'), d = day(T.days, r, r.day, 'the day', true), a = amount(T.days, r, r.amt, 'the amount', true), via = r.via === undefined || r.via === '' ? '' : type(T.days, r, PAID, r.via, 'paid with'); if (!t || !d || !a) return;
+    try { entries.push(...K.entryPatch({ id: `sheet-${String(i + 1).padStart(6, '0')}`, d, a, t, n: r.name, c: r.kind, via, part: /part/i.test(r.note || ''), top: /on top/i.test(r.note || '') }, now).entries); } catch (e) { bad(T.days, r, e.message === 'BAD_DAY' ? `${d} is too far from today.` : 'this amount does not work.'); }
+  });
+  const found = { months: Object.keys(lines).length, lines: T.months.rows.length, entries: entries.length, emis: emis.length, cards: cards.length, people: people.length, owned: assets.length, chests: chests.length };
+  if (!problems.length && !Object.values(found).some(Boolean)) problems.push('The sheet is still empty.');
+  if (problems.length) return { patch: null, found, problems };
+
+  const s = K.settingsPatch({}, { settings, emis, cards, allies: people, limits, chests, assets, prices: { ...prices, on: prices.gold || prices.silver ? K.today(now) : '' } }, now).settings;
+  s.allies.forEach((a, i) => { a.since = people[i].since; }); /* what a person sends counts from the month in the sheet, or always */
+  return { patch: { clean: true, settings: s, months: Object.assign({}, ...Object.keys(lines).map(k => K.monthPatch(k, lines[k]).months)), entries }, found, problems };
+}
+/** "14 months, 3 EMIs, 9 entries" */
+const inWords = f => [[f.months, 'month'], [f.entries, 'entry', 'entries'], [f.emis, 'EMI'], [f.cards, 'card'], [f.people, 'person', 'people'], [f.owned, 'thing you own or owe', 'things you own or owe'], [f.chests, 'chest']].filter(x => x[0]).map(([n, one, many]) => `${n} ${n === 1 ? one : many || one + 's'}`).join(', ');
+
+const Sheet = { read, inWords, TABS, SETTINGS, TYPES, OWNS, PAID, tables };
+if (inNode) module.exports = Sheet; else root.Sheet = Sheet;
+})(this);

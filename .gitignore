@@ -1,0 +1,12 @@
+node_modules
+__pycache__/
+.vercel/
+.env*
+.DS_Store
+
+# your own numbers stay on your computer
+private/
+my-*.xlsx
+my-*.json
+my-finance-kingdom-*.json
+my-finance-kingdom-*.xlsx

@@ -1,0 +1,1037 @@
+{
+ "about": "An invented household. Nobody in here is real. Made by tools/make-sample.js.",
+ "today": "2026-12-21",
+ "settings": {
+  "values": {
+   "dailyLimit": 10000,
+   "vaultTarget": 15000,
+   "emergencySaved": 132000,
+   "emergencyTarget": 200000,
+   "investBefore": 60000,
+   "investTarget": 300000,
+   "star1": 10,
+   "star2": 20,
+   "star3": 30
+  },
+  "emis": [
+   {
+    "name": "Home loan",
+    "amt": 14200,
+    "start": "2024-02",
+    "end": "2039-01",
+    "dueDay": 5,
+    "total": null,
+    "icon": "🏠",
+    "by": ""
+   },
+   {
+    "name": "Laptop",
+    "amt": 4300,
+    "start": "2025-10",
+    "end": "2026-09",
+    "dueDay": 12,
+    "total": null,
+    "icon": "💻",
+    "by": ""
+   },
+   {
+    "name": "Scooter",
+    "amt": 2400,
+    "start": "2026-04",
+    "end": "2027-03",
+    "dueDay": 18,
+    "total": null,
+    "icon": "🏍️",
+    "by": "Asha"
+   }
+  ],
+  "cards": [
+   {
+    "n": "Axis card",
+    "dueDay": 4
+   },
+   {
+    "n": "Canara card",
+    "dueDay": 26
+   }
+  ],
+  "allies": [
+   {
+    "name": "Asha",
+    "amt": 1200,
+    "dir": "in",
+    "note": "half of the scooter",
+    "since": "2026-04"
+   },
+   {
+    "name": "Nani",
+    "amt": 5000,
+    "dir": "out",
+    "note": "home help",
+    "since": ""
+   }
+  ],
+  "limits": [
+   {
+    "c": "Food",
+    "a": 3000
+   },
+   {
+    "c": "Fuel",
+    "a": 2500
+   }
+  ],
+  "chests": [
+   {
+    "id": "own-chest001",
+    "name": "Goa trip",
+    "icon": "🏖️",
+    "target": 40000,
+    "saved": 14000,
+    "by": "2027-05"
+   }
+  ],
+  "assets": [
+   {
+    "id": "own-sheet0001",
+    "kind": "gold",
+    "name": "Wedding chain",
+    "grams": 18.4,
+    "purity": 22,
+    "paid": 182000,
+    "extra": 21000,
+    "on": "2025-02-11"
+   },
+   {
+    "id": "own-sheet0002",
+    "kind": "gold",
+    "name": "Ring",
+    "grams": 4.2,
+    "purity": 18,
+    "paid": 36500,
+    "extra": 5200,
+    "on": "2026-05-09"
+   },
+   {
+    "id": "own-sheet0003",
+    "kind": "silver",
+    "name": "Anklets",
+    "grams": 120,
+    "purity": 925,
+    "paid": 14500,
+    "extra": 1800
+   },
+   {
+    "id": "own-sheet0004",
+    "kind": "funds",
+    "name": "Index funds",
+    "value": 96400,
+    "paid": 84000,
+    "on": "2026-12-20"
+   },
+   {
+    "id": "own-sheet0005",
+    "kind": "pf",
+    "name": "EPF",
+    "value": 131000,
+    "on": "2026-11-30",
+    "epf": true
+   },
+   {
+    "id": "own-sheet0006",
+    "kind": "bank",
+    "name": "Savings account",
+    "value": 38200,
+    "on": "2026-12-20"
+   },
+   {
+    "id": "own-sheet0007",
+    "kind": "fd",
+    "name": "SBI FD",
+    "value": 50000,
+    "rate": 7.1,
+    "on": "2026-02-01",
+    "end": "2027-02-01"
+   },
+   {
+    "id": "own-sheet0008",
+    "kind": "owe",
+    "name": "Ravi",
+    "value": 6000,
+    "on": "2026-10-02"
+   }
+  ],
+  "prices": {
+   "gold": 12400,
+   "silver": 165,
+   "on": "2026-12-01"
+  },
+  "worth": {
+   "2025-11": -1775667,
+   "2025-12": -1753867,
+   "2026-01": -1732067,
+   "2026-02": -1702167,
+   "2026-03": -1680367,
+   "2026-04": -1658567,
+   "2026-05": -1628667,
+   "2026-06": -1606867,
+   "2026-07": -1585067,
+   "2026-08": -1555167,
+   "2026-09": -1533367,
+   "2026-10": -1511567,
+   "2026-11": -1481667,
+   "2026-12": -1459867
+  }
+ },
+ "months": {
+  "2025-11": [
+   {
+    "n": "Salary",
+    "a": 78000,
+    "t": "income"
+   },
+   {
+    "n": "PF",
+    "a": 3600,
+    "t": "invest"
+   },
+   {
+    "n": "Home loan",
+    "a": 14200,
+    "t": "emi",
+    "e": "Home loan"
+   },
+   {
+    "n": "Laptop",
+    "a": 4300,
+    "t": "emi",
+    "e": "Laptop"
+   },
+   {
+    "n": "Axis card",
+    "a": 6200,
+    "t": "card"
+   },
+   {
+    "n": "Nani",
+    "a": 5000,
+    "t": "bill"
+   },
+   {
+    "n": "Electricity",
+    "a": 1300,
+    "t": "bill"
+   },
+   {
+    "n": "Food and travel",
+    "a": 7600,
+    "t": "daily"
+   },
+   {
+    "n": "Index fund SIP",
+    "a": 6000,
+    "t": "invest"
+   }
+  ],
+  "2025-12": [
+   {
+    "n": "Salary",
+    "a": 78000,
+    "t": "income"
+   },
+   {
+    "n": "PF",
+    "a": 3600,
+    "t": "invest"
+   },
+   {
+    "n": "Home loan",
+    "a": 14200,
+    "t": "emi",
+    "e": "Home loan"
+   },
+   {
+    "n": "Laptop",
+    "a": 4300,
+    "t": "emi",
+    "e": "Laptop"
+   },
+   {
+    "n": "Axis card",
+    "a": 6330,
+    "t": "card"
+   },
+   {
+    "n": "Nani",
+    "a": 5000,
+    "t": "bill"
+   },
+   {
+    "n": "Electricity",
+    "a": 1460,
+    "t": "bill"
+   },
+   {
+    "n": "Food and travel",
+    "a": 8300,
+    "t": "daily"
+   },
+   {
+    "n": "Family function",
+    "a": 21000,
+    "t": "oneoff"
+   },
+   {
+    "n": "Index fund SIP",
+    "a": 6250,
+    "t": "invest"
+   }
+  ],
+  "2026-01": [
+   {
+    "n": "Salary",
+    "a": 78000,
+    "t": "income"
+   },
+   {
+    "n": "PF",
+    "a": 3600,
+    "t": "invest"
+   },
+   {
+    "n": "Home loan",
+    "a": 14200,
+    "t": "emi",
+    "e": "Home loan"
+   },
+   {
+    "n": "Laptop",
+    "a": 4300,
+    "t": "emi",
+    "e": "Laptop"
+   },
+   {
+    "n": "Axis card",
+    "a": 6460,
+    "t": "card"
+   },
+   {
+    "n": "Nani",
+    "a": 5000,
+    "t": "bill"
+   },
+   {
+    "n": "Electricity",
+    "a": 1620,
+    "t": "bill"
+   },
+   {
+    "n": "Food and travel",
+    "a": 9000,
+    "t": "daily"
+   },
+   {
+    "n": "Index fund SIP",
+    "a": 6500,
+    "t": "invest"
+   }
+  ],
+  "2026-02": [
+   {
+    "n": "Salary",
+    "a": 78000,
+    "t": "income"
+   },
+   {
+    "n": "PF",
+    "a": 3600,
+    "t": "invest"
+   },
+   {
+    "n": "Home loan",
+    "a": 14200,
+    "t": "emi",
+    "e": "Home loan"
+   },
+   {
+    "n": "Laptop",
+    "a": 4300,
+    "t": "emi",
+    "e": "Laptop"
+   },
+   {
+    "n": "Axis card",
+    "a": 26400,
+    "t": "card",
+    "unpaid": true
+   },
+   {
+    "n": "Nani",
+    "a": 5000,
+    "t": "bill"
+   },
+   {
+    "n": "Electricity",
+    "a": 1780,
+    "t": "bill"
+   },
+   {
+    "n": "Food and travel",
+    "a": 14800,
+    "t": "daily"
+   }
+  ],
+  "2026-03": [
+   {
+    "n": "Salary",
+    "a": 78000,
+    "t": "income"
+   },
+   {
+    "n": "PF",
+    "a": 3600,
+    "t": "invest"
+   },
+   {
+    "n": "Home loan",
+    "a": 14200,
+    "t": "emi",
+    "e": "Home loan"
+   },
+   {
+    "n": "Laptop",
+    "a": 4300,
+    "t": "emi",
+    "e": "Laptop"
+   },
+   {
+    "n": "Axis card",
+    "a": 6720,
+    "t": "card"
+   },
+   {
+    "n": "Nani",
+    "a": 5000,
+    "t": "bill"
+   },
+   {
+    "n": "Electricity",
+    "a": 1300,
+    "t": "bill"
+   },
+   {
+    "n": "Food and travel",
+    "a": 8300,
+    "t": "daily"
+   },
+   {
+    "n": "Index fund SIP",
+    "a": 7000,
+    "t": "invest"
+   }
+  ],
+  "2026-04": [
+   {
+    "n": "Salary",
+    "a": 78000,
+    "t": "income"
+   },
+   {
+    "n": "Asha",
+    "a": 1200,
+    "t": "income"
+   },
+   {
+    "n": "PF",
+    "a": 3600,
+    "t": "invest"
+   },
+   {
+    "n": "Home loan",
+    "a": 14200,
+    "t": "emi",
+    "e": "Home loan"
+   },
+   {
+    "n": "Laptop",
+    "a": 4300,
+    "t": "emi",
+    "e": "Laptop"
+   },
+   {
+    "n": "Scooter",
+    "a": 2400,
+    "t": "emi",
+    "e": "Scooter"
+   },
+   {
+    "n": "Axis card",
+    "a": 6850,
+    "t": "card"
+   },
+   {
+    "n": "Nani",
+    "a": 5000,
+    "t": "bill"
+   },
+   {
+    "n": "Electricity",
+    "a": 1460,
+    "t": "bill"
+   },
+   {
+    "n": "Food and travel",
+    "a": 9000,
+    "t": "daily"
+   },
+   {
+    "n": "Index fund SIP",
+    "a": 7250,
+    "t": "invest"
+   }
+  ],
+  "2026-05": [
+   {
+    "n": "Salary",
+    "a": 78000,
+    "t": "income"
+   },
+   {
+    "n": "Asha",
+    "a": 1200,
+    "t": "income"
+   },
+   {
+    "n": "PF",
+    "a": 3600,
+    "t": "invest"
+   },
+   {
+    "n": "Home loan",
+    "a": 14200,
+    "t": "emi",
+    "e": "Home loan"
+   },
+   {
+    "n": "Laptop",
+    "a": 4300,
+    "t": "emi",
+    "e": "Laptop"
+   },
+   {
+    "n": "Scooter",
+    "a": 2400,
+    "t": "emi",
+    "e": "Scooter"
+   },
+   {
+    "n": "Axis card",
+    "a": 6980,
+    "t": "card"
+   },
+   {
+    "n": "Nani",
+    "a": 5000,
+    "t": "bill"
+   },
+   {
+    "n": "Electricity",
+    "a": 1620,
+    "t": "bill"
+   },
+   {
+    "n": "Food and travel",
+    "a": 7600,
+    "t": "daily"
+   },
+   {
+    "n": "Index fund SIP",
+    "a": 7500,
+    "t": "invest"
+   }
+  ],
+  "2026-06": [
+   {
+    "n": "Salary",
+    "a": 84000,
+    "t": "income"
+   },
+   {
+    "n": "Asha",
+    "a": 1200,
+    "t": "income"
+   },
+   {
+    "n": "PF",
+    "a": 3600,
+    "t": "invest"
+   },
+   {
+    "n": "Home loan",
+    "a": 14200,
+    "t": "emi",
+    "e": "Home loan"
+   },
+   {
+    "n": "Laptop",
+    "a": 4300,
+    "t": "emi",
+    "e": "Laptop"
+   },
+   {
+    "n": "Scooter",
+    "a": 2400,
+    "t": "emi",
+    "e": "Scooter"
+   },
+   {
+    "n": "Axis card",
+    "a": 7110,
+    "t": "card"
+   },
+   {
+    "n": "Nani",
+    "a": 5000,
+    "t": "bill"
+   },
+   {
+    "n": "Electricity",
+    "a": 1780,
+    "t": "bill"
+   },
+   {
+    "n": "Food and travel",
+    "a": 8300,
+    "t": "daily"
+   },
+   {
+    "n": "Index fund SIP",
+    "a": 7750,
+    "t": "invest"
+   }
+  ],
+  "2026-07": [
+   {
+    "n": "Salary",
+    "a": 84000,
+    "t": "income"
+   },
+   {
+    "n": "Asha",
+    "a": 1200,
+    "t": "income"
+   },
+   {
+    "n": "PF",
+    "a": 3600,
+    "t": "invest"
+   },
+   {
+    "n": "Home loan",
+    "a": 14200,
+    "t": "emi",
+    "e": "Home loan"
+   },
+   {
+    "n": "Laptop",
+    "a": 4300,
+    "t": "emi",
+    "e": "Laptop"
+   },
+   {
+    "n": "Scooter",
+    "a": 2400,
+    "t": "emi",
+    "e": "Scooter"
+   },
+   {
+    "n": "Axis card",
+    "a": 26400,
+    "t": "card",
+    "unpaid": true
+   },
+   {
+    "n": "Nani",
+    "a": 5000,
+    "t": "bill"
+   },
+   {
+    "n": "Electricity",
+    "a": 1300,
+    "t": "bill"
+   },
+   {
+    "n": "Food and travel",
+    "a": 14800,
+    "t": "daily"
+   }
+  ],
+  "2026-08": [
+   {
+    "n": "Salary",
+    "a": 84000,
+    "t": "income"
+   },
+   {
+    "n": "Asha",
+    "a": 1200,
+    "t": "income"
+   },
+   {
+    "n": "PF",
+    "a": 3600,
+    "t": "invest"
+   },
+   {
+    "n": "Home loan",
+    "a": 14200,
+    "t": "emi",
+    "e": "Home loan"
+   },
+   {
+    "n": "Laptop",
+    "a": 4300,
+    "t": "emi",
+    "e": "Laptop"
+   },
+   {
+    "n": "Scooter",
+    "a": 2400,
+    "t": "emi",
+    "e": "Scooter"
+   },
+   {
+    "n": "Axis card",
+    "a": 7370,
+    "t": "card"
+   },
+   {
+    "n": "Nani",
+    "a": 5000,
+    "t": "bill"
+   },
+   {
+    "n": "Electricity",
+    "a": 1460,
+    "t": "bill"
+   },
+   {
+    "n": "Food and travel",
+    "a": 7600,
+    "t": "daily"
+   },
+   {
+    "n": "Index fund SIP",
+    "a": 8250,
+    "t": "invest"
+   }
+  ],
+  "2026-09": [
+   {
+    "n": "Salary",
+    "a": 84000,
+    "t": "income"
+   },
+   {
+    "n": "Asha",
+    "a": 1200,
+    "t": "income"
+   },
+   {
+    "n": "PF",
+    "a": 3600,
+    "t": "invest"
+   },
+   {
+    "n": "Home loan",
+    "a": 14200,
+    "t": "emi",
+    "e": "Home loan"
+   },
+   {
+    "n": "Laptop",
+    "a": 4300,
+    "t": "emi",
+    "e": "Laptop"
+   },
+   {
+    "n": "Scooter",
+    "a": 2400,
+    "t": "emi",
+    "e": "Scooter"
+   },
+   {
+    "n": "Axis card",
+    "a": 7500,
+    "t": "card"
+   },
+   {
+    "n": "Nani",
+    "a": 5000,
+    "t": "bill"
+   },
+   {
+    "n": "Electricity",
+    "a": 1620,
+    "t": "bill"
+   },
+   {
+    "n": "Food and travel",
+    "a": 8300,
+    "t": "daily"
+   },
+   {
+    "n": "Index fund SIP",
+    "a": 8500,
+    "t": "invest"
+   }
+  ],
+  "2026-10": [
+   {
+    "n": "Salary",
+    "a": 84000,
+    "t": "income"
+   },
+   {
+    "n": "Asha",
+    "a": 1200,
+    "t": "income"
+   },
+   {
+    "n": "PF",
+    "a": 3600,
+    "t": "invest"
+   },
+   {
+    "n": "Home loan",
+    "a": 14200,
+    "t": "emi",
+    "e": "Home loan"
+   },
+   {
+    "n": "Scooter",
+    "a": 2400,
+    "t": "emi",
+    "e": "Scooter"
+   },
+   {
+    "n": "Axis card",
+    "a": 7630,
+    "t": "card"
+   },
+   {
+    "n": "Nani",
+    "a": 5000,
+    "t": "bill"
+   },
+   {
+    "n": "Electricity",
+    "a": 1780,
+    "t": "bill"
+   },
+   {
+    "n": "Food and travel",
+    "a": 9000,
+    "t": "daily"
+   },
+   {
+    "n": "Index fund SIP",
+    "a": 8750,
+    "t": "invest"
+   }
+  ],
+  "2026-11": [
+   {
+    "n": "Salary",
+    "a": 84000,
+    "t": "income"
+   },
+   {
+    "n": "Asha",
+    "a": 1200,
+    "t": "income"
+   },
+   {
+    "n": "PF",
+    "a": 3600,
+    "t": "invest"
+   },
+   {
+    "n": "Home loan",
+    "a": 14200,
+    "t": "emi",
+    "e": "Home loan"
+   },
+   {
+    "n": "Scooter",
+    "a": 2400,
+    "t": "emi",
+    "e": "Scooter"
+   },
+   {
+    "n": "Axis card",
+    "a": 7760,
+    "t": "card"
+   },
+   {
+    "n": "Nani",
+    "a": 5000,
+    "t": "bill"
+   },
+   {
+    "n": "Electricity",
+    "a": 1300,
+    "t": "bill"
+   },
+   {
+    "n": "Food and travel",
+    "a": 7600,
+    "t": "daily"
+   },
+   {
+    "n": "Index fund SIP",
+    "a": 9000,
+    "t": "invest"
+   }
+  ],
+  "2026-12": [
+   {
+    "n": "Salary",
+    "a": 84000,
+    "t": "income"
+   },
+   {
+    "n": "Asha",
+    "a": 1200,
+    "t": "income"
+   },
+   {
+    "n": "PF",
+    "a": 3600,
+    "t": "invest"
+   },
+   {
+    "n": "Home loan",
+    "a": 14200,
+    "t": "emi",
+    "e": "Home loan"
+   },
+   {
+    "n": "Scooter",
+    "a": 2400,
+    "t": "emi",
+    "e": "Scooter"
+   },
+   {
+    "n": "Axis card",
+    "a": 7890,
+    "t": "card"
+   },
+   {
+    "n": "Nani",
+    "a": 5000,
+    "t": "bill"
+   },
+   {
+    "n": "Electricity",
+    "a": 1460,
+    "t": "bill"
+   },
+   {
+    "n": "Index fund SIP",
+    "a": 9250,
+    "t": "invest"
+   }
+  ]
+ },
+ "entries": [
+  {
+   "id": "sheet-000001",
+   "d": "2026-12-03",
+   "n": "Vegetables",
+   "a": 320,
+   "t": "daily",
+   "c": "Groceries",
+   "part": false,
+   "top": false,
+   "via": "upi"
+  },
+  {
+   "id": "sheet-000002",
+   "d": "2026-12-05",
+   "n": "Petrol",
+   "a": 900,
+   "t": "daily",
+   "c": "Fuel",
+   "part": false,
+   "top": false,
+   "via": "upi"
+  },
+  {
+   "id": "sheet-000003",
+   "d": "2026-12-08",
+   "n": "Dinner",
+   "a": 780,
+   "t": "daily",
+   "c": "Food",
+   "part": false,
+   "top": false,
+   "via": "upi"
+  },
+  {
+   "id": "sheet-000004",
+   "d": "2026-12-11",
+   "n": "Shoes",
+   "a": 1890,
+   "t": "daily",
+   "c": "Shopping",
+   "part": false,
+   "top": false,
+   "via": "upi"
+  },
+  {
+   "id": "sheet-000005",
+   "d": "2026-12-14",
+   "n": "Medicine",
+   "a": 410,
+   "t": "daily",
+   "c": "Health",
+   "part": false,
+   "top": false,
+   "via": "cash"
+  },
+  {
+   "id": "sheet-000006",
+   "d": "2026-12-17",
+   "n": "Movie",
+   "a": 560,
+   "t": "daily",
+   "c": "Fun",
+   "part": false,
+   "top": false,
+   "via": "upi"
+  },
+  {
+   "id": "sheet-000007",
+   "d": "2026-12-20",
+   "n": "Auto",
+   "a": 120,
+   "t": "daily",
+   "c": "Transport",
+   "part": false,
+   "top": false,
+   "via": "cash"
+  },
+  {
+   "id": "sheet-000008",
+   "d": "2026-12-21",
+   "n": "Headphones",
+   "a": 1899,
+   "t": "daily",
+   "c": "Shopping",
+   "part": false,
+   "top": false,
+   "via": "card"
+  }
+ ]
+}

@@ -1,0 +1,7 @@
+tests
+supabase
+models
+data
+docs
+*.md
+LICENSE

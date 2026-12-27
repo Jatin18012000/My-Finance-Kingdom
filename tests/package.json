@@ -1,0 +1,14 @@
+{
+  "name": "my-finance-kingdom-tests",
+  "private": true,
+  "description": "Tests with invented data. Only for whoever changes the code: nothing here goes to Vercel or Supabase.",
+  "scripts": {
+    "test": "npm run test:app && npm run test:world",
+    "test:app": "node --test app.test.js database.test.js forms.test.js more.test.js rules.test.js sample.test.js screen.test.js setup.test.js sheet.test.js width.test.js",
+    "test:world": "node --test world.test.js"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.3.0",
+    "@supabase/supabase-js": "^2.0.0"
+  }
+}
