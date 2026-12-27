@@ -1,6 +1,10 @@
 (() => {
 "use strict";
 /* The screen of My Finance Kingdom. It asks store.js for the numbers and draws them. How amounts are counted stands in rules.js. */
+/* A file got lost on the way here, for example on a train: load the page once more. If that does not help either, the words in index.html appear. */
+if (!["KINGDOM", "Kingdom", "Excel", "Sheet", "Sample", "Store"].every(x => window[x])) { let again = false; try { again = !sessionStorage.getItem("again"); sessionStorage.setItem("again", "1"); } catch (e) { /* nothing can be noted here, so it is not tried for ever */ } if (again) location.reload(); return; }
+try { sessionStorage.removeItem("again"); } catch (e) { /* the same */ }
+document.querySelector("#app").innerHTML = "";
 const { num_, plain_, core_, sameName_, isPf_, NO_NAME_, ADDS_UP_, tally_, calc_, addDays, onCard_, ASSETS, PURITY, kindsOf, oneLine, game, dueDays, calendarFile, report, search } = window.Kingdom;
 
 /* =====================================================================

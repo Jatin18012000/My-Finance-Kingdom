@@ -27,9 +27,10 @@ const launch = () => (browser = browser || playwright.chromium.launch({ args: ['
  *   wait    milliseconds each answer takes
  *   init    extra script that runs before the page, for example to take something away
  *   view    plain: the simple page, world: the living 3D kingdom
+ *   gone    {'/rules.js': 1}: this file gets lost so many times on the way
  *   alone   true: without a database, the numbers stay on this device (public/device.js)
  */
-async function openApp(g, { size = 'phone', login = true, motion = false, scale, wait = 5, fonts = null, init = '', view = 'plain', alone = false } = {}) {
+async function openApp(g, { size = 'phone', login = true, motion = false, scale, wait = 5, fonts = null, init = '', view = 'plain', alone = false, gone = {} } = {}) {
   launch();
   const { defaultBrowserType, ...device } = WINDOWS[size] ? { viewport: WINDOWS[size], deviceScaleFactor: 2 } : playwright.devices[SIZES[size]];
   const ctx = await (await browser).newContext({ ...device, ...(scale ? { deviceScaleFactor: scale } : {}), locale: 'en-IN', timezoneId: 'Asia/Kolkata', reducedMotion: motion ? 'no-preference' : 'reduce' });
@@ -46,6 +47,7 @@ async function openApp(g, { size = 'phone', login = true, motion = false, scale,
     if (url.origin === APP) {
       if (url.pathname === '/api/sheet') { const { link } = JSON.parse(req.postData() || '{}'); t.calls.push(['sheet', { link }]); const r = await t.google(link); return route.fulfill(Buffer.isBuffer(r) ? { status: 200, contentType: 'application/octet-stream', body: r } : { status: 403, contentType: 'application/json', body: JSON.stringify({ error: r }) }); }
       if (url.pathname.startsWith('/api/')) { t.calls.push([url.pathname.split('/').pop(), JSON.parse(req.postData() || '{}')]); const [status, body] = await g.answer({ path: url.pathname, query: url.searchParams, method: req.method(), headers: req.headers(), body: req.postData() }); t.answered++; return route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) }); }
+      if (gone[url.pathname] > 0) { gone[url.pathname]--; return route.abort('connectionreset'); }
       const file = path.join(PUBLIC, url.pathname === '/' ? 'index.html' : url.pathname);
       if (!file.startsWith(PUBLIC) || !fs.existsSync(file)) return route.fulfill({ status: 404, body: 'not found' });
       const body = url.pathname === '/' && !alone ? joined(fs.readFileSync(file, 'utf8'), DATA) : url.pathname === '/config.js' && !alone ? `window.KINGDOM = { url: "${DATA}", key: "sb_publishable_test" };` : fs.readFileSync(file);
@@ -69,7 +71,7 @@ async function openApp(g, { size = 'phone', login = true, motion = false, scale,
   await page.route('**/*', t.serve);
   await page.goto(APP + '/?view=' + view);
   t.app = page.mainFrame();
-  await t.app.waitForSelector('.lock');
+  if (!Object.values(gone).some(n => n > 9)) await t.app.waitForSelector('.lock');
   for (let i = 0; i < 200 && login && !t.answered && !init; i++) await new Promise(ok => setTimeout(ok, 15)); /* the page asks whether there is a PIN */
 
   Object.assign(t, {

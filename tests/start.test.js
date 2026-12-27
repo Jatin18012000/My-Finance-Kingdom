@@ -47,6 +47,12 @@ describe('the first start', () => {
 });
 const fill2 = (t, link) => t.$('.source [data-f="link"]').fill(link);
 
+describe('on a weak network', () => {
+  const go = (gone, f) => async () => { const g = await cloud({ now: NOW }), t = await openApp(g, { alone: true, login: false, gone }); try { await f(t); } finally { await t.close(); } }, skip = !ready && 'Playwright is not installed';
+  for (const file of ['/rules.js', '/config.js', '/device.js']) it(`${file} gets lost once: the page loads itself again`, { skip }, go({ [file]: 1 }, async t => { await shows(t, '.start h2', 'My Finance Kingdom'); t.errors.length = 0; await healthy(t); assert.equal(await t.count('.late'), 0); assert.equal(await t.app.evaluate(() => sessionStorage.getItem('again')), null); }));
+  it('it never comes: no endless loading, and after eight seconds a word about it', { skip }, go({ '/rules.js': 99 }, async t => { await until('the second try', () => t.app.evaluate(() => sessionStorage.getItem('again') === '1')); const seen = () => t.app.evaluate(() => getComputedStyle(document.querySelector('.late')).visibility); assert.equal(await seen(), 'hidden'); await until('the words', async () => (await seen()) === 'visible', 12000); assert.equal(await t.count('.start'), 0); }));
+});
+
 describe('later on the same device', () => {
   const begin = async t => { await t.way('excel'); await t.choose(EXAMPLE); await t.step('use'); await t.twice('2468'); await t.inside(); await shows(t, '#secTop', '57.8%'); };
   alone('a backup goes to a new device, and own numbers are only deleted after a second tap', async (t, g) => {

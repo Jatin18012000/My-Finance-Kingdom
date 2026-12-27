@@ -827,6 +827,10 @@ body.world:not(.ready) .lockov::after{content:"";position:fixed;left:50%;top:cal
 .found ul{margin:0;padding-left:18px}
 .found li{margin:4px 0;color:var(--muted)}
 
+/* only seen when the app itself has not come after eight seconds */
+.late{margin:42vh 24px 0;text-align:center;color:var(--muted);visibility:hidden;animation:late 1ms 8s forwards!important}
+@keyframes late{to{visibility:visible}}
+
 /* where your numbers come from: the first start, and in Settings */
 .ways{display:grid;gap:7px;margin:6px 0 0;text-align:left}
 .way{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:7px 14px;border:1px solid var(--line-gold);border-radius:17px;background:linear-gradient(180deg,#ffffff1a,#ffffff08);color:var(--text);text-align:left;cursor:pointer}
