@@ -89,6 +89,9 @@ Look at the [table of what often goes wrong](#an-amount-looks-wrong) below.
 | *Too many wrong tries* | Wait five minutes |
 | I forgot the PIN | [Three ways, depending on where you use it](USING.md#the-pin) |
 | The kingdom is slow, dark or does not appear | **Menu**, **Simple view**, or put `/?view=plain` behind the address |
+| Only lists, and no 3D kingdom | Press **Show the living 3D kingdom** at the end of the page. If it does not appear, load the page again, best with a better connection |
+| *We're verifying your browser*, or *Vercel Security Checkpoint* | The company that hosts the website checks now and then whether a visitor is a person. Wait a few seconds, or load the page again |
+| *The gate stays closed? Please load the page again* | Part of the page got lost on the way. Load it again, best with a better connection |
 | Something with the terminal, or the iPad does not find my computer | [When it does not work](INSTALL.md#when-it-does-not-work) |
 | Something with Supabase or Vercel | [When something is wrong](CLOUD.md#when-something-is-wrong) |
 
