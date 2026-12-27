@@ -1,7 +1,7 @@
 {
   "name": "My Finance Kingdom",
   "short_name": "My Kingdom",
-  "description": "A monthly budget, played as a kingdom builder.",
+  "description": "Your money as a living Indian fort.",
   "id": "/",
   "start_url": "/",
   "scope": "/",
