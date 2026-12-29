@@ -4,12 +4,14 @@
  */
 'use strict';
 const { describe, it, after } = require('node:test'), assert = require('node:assert/strict'), fs = require('fs'), path = require('path'), crypto = require('crypto');
-const { closeBrowser } = require('./browser.js'), { cloud } = require('./cloud.js');
-const { rs, until: soon, shows, toast, server, healthy, app, fill, press, formGone } = require('./steps.js'), until = (what, f, ms = 40000) => soon(what, f, ms);
+const { PATIENCE, closeBrowser } = require('./browser.js'), { cloud } = require('./cloud.js');
+const { rs, until: soon, shows, toast, server, healthy, app, fill, press, formGone } = require('./steps.js'), until = (what, f, ms = PATIENCE * 5) => soon(what, f, ms);
 
 /* the light version of the engine: this computer has no graphics card */
-const LIGHT = "Object.defineProperty(navigator, 'hardwareConcurrency', { value: 1 });", world = (name, opt, f) => app(name, { view: 'world', init: LIGHT, more: true, scale: 1, ...opt }, (t, g) => { t.page.setDefaultTimeout(40000); return f(t, g); });
-const awake = t => t.app.waitForFunction(() => document.body.classList.contains('ready'), null, { timeout: 45000 });
+const LIGHT = "Object.defineProperty(navigator, 'hardwareConcurrency', { value: 1 });", world = (name, opt, f) => app(name, { view: 'world', init: LIGHT, more: true, scale: 1, ...opt }, (t, g) => { t.page.setDefaultTimeout(PATIENCE * 5); return f(t, g); });
+/** Presses something that moves, or that goes away by itself after a while. The test tool would wait until it stands still, which never happens on a slow machine. */
+const now = (t, what) => t.app.evaluate(q => { const e = document.querySelector(q); if (e) e.click(); }, what);
+const awake = t => t.app.waitForFunction(() => document.body.classList.contains('ready'), null, { timeout: PATIENCE * 6 });
 const left = async g => (await server(g)).months['2026-12'].c.left, room = (t, id) => t.$(`#room #${id}`), close = async t => { await t.$('#room [data-act="shut"]').click(); await until('the room to close', () => t.app.evaluate(() => document.querySelector('#room').hidden)); };
 const PARTS = { hall: ['secHall', 'secAch', 'secMap'], quests: ['secQuests'], money: ['secPay', 'secKinds', 'secSplit', 'secTrend', 'secPeople'], treasury: ['secWorth', 'secTreasure'], war: ['secArmies', 'secTimeline', 'secBills'], menu: ['secMenu'] };
 /** Opens every room and every part of it. */
@@ -61,8 +63,8 @@ describe('the living kingdom', { concurrency: 2 }, () => {
   world('the very first month', { g: () => cloud({ account: true }), size: 'small' }, async t => { await t.enter(); await shows(t, '#secTop', 'Start this month'); await healthy(t, 'empty'); await t.act('add').click(); await fill(t, { a: '50' }); await press(t, 'save'); await t.$('.lvl').waitFor(); assert.ok(await t.count('.sign')); });
 
   world('with moving pictures: the gate, a story, a film', { motion: true }, async t => {
-    await awake(t); await t.enter(); await until('the flight to end', () => t.app.evaluate(() => !document.body.classList.contains('entering')), 60000); await t.$('.playbtn').click(); await shows(t, '#tale .tm', 'August 2026'); await t.$('#tale .link').click(); await until('the story to stop', async () => !(await t.count('#tale'))); await shows(t, '.mname', 'December 2026');
-    await t.$('.burger').click(); await t.$('#secMenu [data-act="edit"]').click(); await t.$('.ov .chips [data-do="add"][data-arg="bonus"]').click(); await t.$('.ov .egrp[data-t="bonus"] [data-f="n"]').last().fill('Festival bonus'); await t.$('.ov .egrp[data-t="bonus"] [data-f="a"]').last().fill('10000'); await press(t, 'save'); await shows(t, '.celebrate.film h3', 'December now has 3★'); await t.$('.celebrate.film').click(); await until('the film to end', async () => !(await t.count('.celebrate')), 60000); await until('the signs to come back', () => t.app.evaluate(() => !document.body.classList.contains('film')));
+    await awake(t); await t.enter(); await until('the flight to end', () => t.app.evaluate(() => !document.body.classList.contains('entering')), 60000); await t.$('.playbtn').click(); await shows(t, '#tale .tm', 'August 2026'); await now(t, '#tale .link'); await until('the story to stop', async () => !(await t.count('#tale'))); await shows(t, '.mname', 'December 2026');
+    await t.$('.burger').click(); await t.$('#secMenu [data-act="edit"]').click(); await t.$('.ov .chips [data-do="add"][data-arg="bonus"]').click(); await t.$('.ov .egrp[data-t="bonus"] [data-f="n"]').last().fill('Festival bonus'); await t.$('.ov .egrp[data-t="bonus"] [data-f="a"]').last().fill('10000'); await press(t, 'save'); await shows(t, '.celebrate.film h3', 'December now has 3★'); await now(t, '.celebrate.film'); await until('the film to end', async () => !(await t.count('.celebrate')), 60000); await until('the signs to come back', () => t.app.evaluate(() => !document.body.classList.contains('film')));
     let last = ''; await until('the camera to rest', async () => { const was = last; last = await t.app.evaluate(() => [...document.querySelectorAll('.sign')].map(x => { const r = x.getBoundingClientRect(); return `${Math.round(r.left)},${Math.round(r.top)}`; }).join(' ')); await new Promise(ok => setTimeout(ok, 400)); return was === last && /[1-9]/.test(last); });
   });
 });

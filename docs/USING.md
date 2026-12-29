@@ -20,7 +20,7 @@ The app asks how you want to begin.
 | **From zero** | The kingdom is empty, and you type everything yourself |
 | **I have a backup** | You bring your numbers over from another device |
 
-Then you choose a PIN with 4 digits. Do not use the PIN of a bank card.
+Then you choose a PIN with 6 digits. Do not use the PIN of a bank card. If you want more, press **Use a password instead**.
 
 **You began with the sample entries and want your own numbers now?** Tap **These are sample entries** at the top, then **Reset to zero**. Now the kingdom is empty and asks you again how you want to fill it.
 
@@ -115,16 +115,20 @@ If you use the website, your numbers are only on this one device. So the app rem
 
 ## The PIN
 
-The app locks itself when you leave it for five minutes, or do not touch it for ten. Five wrong PINs close it for five minutes.
+The app locks itself when you leave it for five minutes, or do not touch it for ten. Five wrong PINs close it for five minutes, the sixth for half an hour, and every one after that for two hours.
 
-**Settings**, **PIN** has **Change PIN** and **Lock now**.
+**Settings**, **PIN or password** has **Change PIN** and **Lock now**.
+
+**PIN or password?** A PIN with 6 digits is quick, and it keeps away everybody who picks up your device. A password is slower to type and much harder to guess. It needs 8 characters or more, and longer is better: four words that have nothing to do with each other are easy to remember.
+
+**Your PIN still has 4 digits?** That is from the first version of the app. It goes on working. Better change it: 6 digits are a hundred times harder to guess.
 
 **Forgot it?**
 
 | Where you use the app | What to do |
 |---|---|
-| The website | Only your **rescue code** helps. Get it now, while you can: **Settings**, **PIN**, **Get a rescue code**. Write it down and keep it away from the device. On the PIN screen press **Forgot?** and type it. Without the code you have to start all over, and a backup brings your numbers back |
+| The website | Only your **rescue code** helps. Get it now, while you can: **Settings**, **PIN or password**, **Get a rescue code**. Write it down and keep it away from the device. On the PIN screen press **Forgot?** and type it. Without the code you have to start all over, and a backup brings your numbers back |
 | Your own computer | Stop the app there and type `node start.js new-pin`. Your numbers stay |
-| Your own cloud | Press **Forgot?** and sign in with your password |
+| Your own cloud | Press **Forgot?** and type a [new setup code](CLOUD.md#when-something-is-wrong) from your own Supabase project. Your numbers stay |
 
-Why so strict on the website? Your numbers are locked with the PIN itself. Nobody has a second key, not even the people who made the app.
+Why so strict on the website? Your numbers are locked with the PIN or password itself. Nobody has a second key, not even the people who made the app.

@@ -35,7 +35,7 @@ No. It counts what you type and turns it into a game.
 
 | Where you use it | Where the numbers are | Who can get at them |
 |---|---|---|
-| The website | In this browser on your device, locked with your PIN | Whoever has your device **and** the PIN. Not the people who made the app: nothing is sent to them |
+| The website | In this browser on your device, locked with your PIN or password | Whoever has your device **and** the PIN. Not the people who made the app: nothing is sent to them |
 | Your own computer | In the folder `my-kingdom-data` on it | Whoever can use your account on that computer. Other devices in your Wi-Fi need the PIN |
 | Your own cloud | In your own Supabase database | Whoever has your login **and** the PIN, or gets into your Supabase account |
 
@@ -45,7 +45,7 @@ No. It counts what you type and turns it into a game.
 - **Ask Muse** opens WhatsApp. Only then, and only what you see under **See what is sent**, goes to Meta.
 - **A backup file** and **an exported Excel file** are not locked. Keep them in a private place.
 
-A PIN has only 4 digits. It keeps away everybody who picks up your phone. It is no safe against an expert who has your device and a lot of time, so also lock the device itself.
+A PIN with 6 digits keeps away everybody who picks up your phone. It is no safe against an expert who copies the locked numbers from your unlocked device and lets strong computers try every PIN. So lock the device itself too. And if you want to be safe from that as well, use a long password instead of a PIN: **Settings**, **PIN or password**, **Change PIN**, **Use a password instead**.
 
 ## My numbers
 

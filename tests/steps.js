@@ -3,10 +3,10 @@
  */
 'use strict';
 const { it } = require('node:test'), assert = require('node:assert/strict');
-const { openApp, ready } = require('./browser.js'), { sample } = require('./sample.js');
+const { PLACES, PATIENCE, openApp, ready } = require('./browser.js'), { sample } = require('./sample.js');
 
 const rs = n => { n = Math.round(n); return (n < 0 ? '-₹' : '₹') + Math.abs(n).toLocaleString('en-IN'); };
-const until = async (what, f, ms = 8000) => { for (const end = Date.now() + ms; ;) { if (await f()) return; if (Date.now() > end) throw new Error('waited too long for: ' + what); await new Promise(ok => setTimeout(ok, 15)); } };
+const until = async (what, f, ms = PATIENCE) => { for (const end = Date.now() + ms; ;) { if (await f()) return; if (Date.now() > end) throw new Error('waited too long for: ' + what); await new Promise(ok => setTimeout(ok, 15)); } };
 const shows = (t, where, words) => t.app.locator(where, { hasText: words }).first().waitFor();
 const toast = (t, words) => shows(t, '.toast', words);
 /** What the database holds right now, asked from a second device. */
@@ -37,9 +37,11 @@ async function healthy(t, where = '') {
   assert.deepEqual(dumb, [], 'VoiceOver has no name for this ' + where);
 }
 /** One test with its own person and its own phone. */
+/* Whoever comes waits for a free place. A 3D world without a graphics card needs a small machine for itself. */
+let free = PLACES; const line = [], pump = () => { while (line.length && line[0].n <= free) { const x = line.shift(); free -= x.n; x.go(); } }, turn = n => new Promise(go => { line.push({ n, go }); pump(); }), done = n => { free += n; pump(); };
 const app = (name, opt, f) => it(name, { skip: !ready && 'Playwright is not installed' }, async () => {
-  const g = await (opt.g ? opt.g() : sample(opt)), t = await openApp(g, opt);
-  try { await f(t, g); await healthy(t); } finally { await t.close(); }
+  const n = opt.view !== 'world' ? 1 : PLACES < 4 ? PLACES : 2; await turn(n);
+  try { const g = await (opt.g ? opt.g() : sample(opt)), t = await openApp(g, opt); try { await f(t, g); await healthy(t); } finally { await t.close(); } } finally { done(n); }
 });
 /** Fills the form that is on top. */
 const fill = async (t, fields) => { for (const f of Object.keys(fields)) await t.app.locator('.ov').last().locator(`[data-f="${f}"]`).first().fill(fields[f]); };

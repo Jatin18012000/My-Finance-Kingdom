@@ -3,12 +3,18 @@
   "private": true,
   "description": "Tests with invented data. Only for whoever changes the code: nothing here goes to Vercel or Supabase.",
   "scripts": {
-    "test": "npm run test:app && npm run test:world",
-    "test:app": "node --test app.test.js database.test.js forms.test.js google.test.js home.test.js list.test.js more.test.js rules.test.js sample.test.js screen.test.js setup.test.js sheet.test.js start.test.js width.test.js",
-    "test:world": "node --test world.test.js"
+    "test": "npm run test:locks && npm run test:attacks && npm run test:forms && npm run test:screens && npm run test:sizes && npm run test:world",
+    "test:locks": "node --test database.test.js setup.test.js home.test.js rules.test.js sheet.test.js list.test.js google.test.js sample.test.js",
+    "test:attacks": "node --test attack.test.js",
+    "test:forms": "node --test forms.test.js more.test.js",
+    "test:screens": "node --test app.test.js start.test.js screen.test.js",
+    "test:sizes": "node --test width.test.js",
+    "test:world": "node --test world.test.js",
+    "test:races": "node --test race.test.js"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.3.0",
-    "@supabase/supabase-js": "^2.0.0"
+    "@supabase/supabase-js": "^2.0.0",
+    "pg": "^8.23.1"
   }
 }

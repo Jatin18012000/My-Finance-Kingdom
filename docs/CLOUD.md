@@ -39,7 +39,7 @@ If a value is wrong, the deployment stops and its log says which one. Correct it
 
 1. Open your new address and press **First time here, or password forgotten?**
 2. Type your email, a new password with 10 characters or more, and the setup code. Let your browser save the password.
-3. Press **Create my login**, then choose a 4-digit PIN. Do not use the PIN of a bank card.
+3. Press **Create my login**, then choose a PIN with 6 digits. Do not use the PIN of a bank card. If you want more, press **Use a password instead**.
 
 Only one login can exist. After yours, nobody else can make one, even if they know the address.
 
@@ -68,7 +68,8 @@ You sign in once in each app. After that, the PIN is enough.
 | "Supabase refused the … key" | Copy that key again from Supabase into Vercel, then **Redeploy** |
 | "The setup code is not right" | Make a new one, see below |
 | "Your Supabase project does not answer", or "No connection" although you are online | Open [your projects](https://supabase.com/dashboard/projects). If yours is paused, press **Resume project**. Nothing is lost |
-| You forgot the PIN | Press **Forgot?**, sign in with your password and choose a new one |
+| You forgot the PIN | Press **Forgot?** and type a new setup code, see below. Then choose a new PIN |
+| "Your database needs the newest version" | Do [A new version](#a-new-version), number 2 |
 | You forgot the password | Make a new setup code, then press **First time here, or password forgotten?** and use the same email |
 
 **A new setup code.** Open the [SQL Editor](https://supabase.com/dashboard/project/_/sql/new) of your project, paste this line and press **Run**:
@@ -80,8 +81,8 @@ select kingdom_private.new_setup_code();
 ## Who can see your numbers
 
 - Your amounts are stored in your own Supabase project. Vercel only sends out the empty app. Whoever made this project has no access to any of it.
-- The database gives out nothing without your login **and** your PIN. Five wrong PINs close it for five minutes.
-- A device keeps only its login, never your amounts or your PIN. Lost a device? Set a new password with a setup code: that ends the login there within an hour, and the PIN protects it until then.
+- The database gives out nothing without your login **and** your PIN. Five wrong PINs close it for five minutes, then for longer and longer. Your password alone cannot replace the PIN: that needs a setup code from your own Supabase project.
+- A device keeps only its login, never your amounts or your PIN. **Lost a device?** Set a new password with a setup code: that ends the login on every device at once.
 - Whoever gets into your Supabase, Vercel or GitHub account can reach the data. So turn on two-step verification there, and for the email you use.
 
 **Keep a backup.** The free plan of Supabase makes none. So from time to time open **Settings**, **Your numbers**, **Save a backup**, and keep the file in a private place.
@@ -92,4 +93,9 @@ Nothing. The free plans of Vercel (Hobby) and Supabase are enough for one person
 
 ## A new version
 
-Your copy is your own and does not change by itself. To take over a newer version, ask your AI, or make a new copy with the button above and give it the same three values: your numbers stay in the database.
+Your copy is your own and does not change by itself. To take over a newer version:
+
+1. Ask your AI, or make a new copy with the button above and give it the same three values.
+2. Copy the newest [`supabase/setup.sql`](../supabase/setup.sql), paste it into the [SQL Editor](https://supabase.com/dashboard/project/_/sql/new) of your project and press **Run**, like the first time. If it asks whether you are sure, press **Run this query**. Your numbers, your login and your PIN stay as they are.
+
+Save a backup in the app before, as before every change.

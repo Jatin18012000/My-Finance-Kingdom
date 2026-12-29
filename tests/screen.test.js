@@ -41,7 +41,7 @@ describe('every screen, every size', { concurrency: 4 }, () => {
   });
 
   app('a keyboard works too: PIN, forms and Escape', { size: 'wide' }, async t => {
-    await t.page.keyboard.type('24'); await t.page.keyboard.press('Backspace'); await t.page.keyboard.type('468', { delay: 20 }); await t.quiet();
+    await t.page.keyboard.type('49'); await t.page.keyboard.press('Backspace'); await t.page.keyboard.type('82193', { delay: 20 }); await t.quiet();
     await t.act('add').focus(); await t.page.keyboard.press('Enter'); await shows(t, '.ov h2', 'Add an amount');
     assert.equal(await t.app.evaluate(() => document.activeElement.dataset.f), 'a');
     await t.page.keyboard.press('Escape'); await formGone(t);

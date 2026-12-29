@@ -6,11 +6,19 @@ What the app promises, and where it is done:
 
 | Promise | Where |
 |---|---|
-| On the website the numbers never leave the device. They are locked with AES-GCM, with a key made from the PIN (PBKDF2, 310,000 rounds) | `public/device.js` |
-| Five wrong PINs close the app for five minutes | `public/device.js`, `home/server.js`, `supabase/setup.sql` |
+| On the website the numbers never leave the device. They are locked with AES-GCM, with a key made from the PIN or password (PBKDF2, 600,000 rounds) | `public/device.js` |
+| Five wrong PINs close the app for five minutes, the sixth for half an hour, every one after that for two hours | `public/device.js`, `home/server.js`, `supabase/setup.sql` |
 | The page may talk to its own address only, or to your own database. No outside scripts | `vercel.json`, `tools/build.js` |
 | The server on your own computer answers this computer only, unless you start it for the iPad. Other websites cannot use it | `home/server.js` |
 | Only shared Google Sheets are fetched, from Google only, and nothing is kept | `api/sheet.js` |
-| In your own cloud there is only one login, and without the PIN the database gives out nothing | `supabase/setup.sql` |
+| In your own cloud there is only one login, and without the PIN the database gives out nothing. A login that has ended opens nothing any more, and a password alone cannot replace the PIN | `supabase/setup.sql` |
+| While the app is locked, none of your numbers is left in the page | `public/app.js` |
+| Damaged or malicious files cannot stop the app: backups are checked, and Excel files that are far too big are refused while they unfold | `public/rules.js`, `public/sheet.js` |
 
-What it cannot promise: a PIN with 4 digits has 10,000 possibilities. Somebody who has your unlocked device, copies the locked numbers and has time can try them all. So lock the device itself too.
+**It is attacked on purpose.** `tests/attack.test.js` runs with every change and once a week: SQL in every field, every table and function without permission, malicious text on every screen, manipulated backups and Excel files, the server on your own computer, links that lead somewhere else, stray secrets. The two outside libraries are compared with what their makers published, and checked for known flaws.
+
+What it cannot promise:
+
+- **A PIN with 6 digits has a million possibilities.** That is enough against everybody who picks up your device, because the app makes them wait. But on the website the locked numbers lie on the device itself. Somebody who copies them from your unlocked device and owns strong computers can try every PIN there, without any waiting. Against that, lock the device itself, or use a long password instead of a PIN.
+- **Your own device has to be healthy.** A malicious browser extension or a virus on it can see what you see.
+- **Your accounts are part of the lock.** Whoever gets into your Supabase, Vercel or GitHub account can reach your own cloud. Turn on two-step login there.

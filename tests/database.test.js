@@ -14,7 +14,7 @@ async function person(email) {
   const [u] = await db.sql('insert into auth.users (email) values ($1) returning id', [email]);
   await db.pg.exec('alter table auth.users enable trigger all'); return u.id;
 }
-async function opened(user, pin = '2468') { const c = login(user, 1); const r = await owner(c)('kingdom_unlock', { pin }); if (!r.ok) assert.deepEqual(await owner(c)('kingdom_create_pin', { pin }), { ok: true }); return c; }
+async function opened(user, pin = '482193') { const c = login(user, 1); const r = await owner(c)('kingdom_unlock', { pin }); if (!r.ok) assert.deepEqual(await owner(c)('kingdom_create_pin', { pin }), { ok: true }); return c; }
 
 describe('the only account', () => {
   before(async () => { db = await database(); });
@@ -60,13 +60,13 @@ describe('who sees what', () => {
 
   it('a visitor without a login gets nothing at all', async () => {
     for (const t of ['kingdom_settings', 'kingdom_months', 'kingdom_entries', 'kingdom_pulse']) await assert.rejects(db.as('anon', {}, `select * from public.${t}`), /permission denied/, t);
-    for (const [f, a] of [['kingdom_load', {}], ['kingdom_save', { p: {} }], ['kingdom_unlock', { pin: '1234' }], ['kingdom_create_pin', { pin: '1234' }], ['kingdom_change_pin', { old_pin: '1', new_pin: '2' }], ['kingdom_door', {}], ['kingdom_lock', {}], ['kingdom_check_code', { code: 'x' }], ['kingdom_owner', {}], ['kingdom_used_code', {}]]) await assert.rejects(db.rpc('anon', {}, f, a), /permission denied/, f);
+    for (const [f, a] of [['kingdom_load', {}], ['kingdom_save', { p: {} }], ['kingdom_unlock', { pin: '1234' }], ['kingdom_create_pin', { pin: '1234' }], ['kingdom_change_pin', { old_pin: '1', new_pin: '2' }], ['kingdom_door', {}], ['kingdom_use_code', { code: 'x' }], ['kingdom_lock', {}], ['kingdom_check_code', { code: 'x' }], ['kingdom_owner', {}], ['kingdom_used_code', {}]]) await assert.rejects(db.rpc('anon', {}, f, a), /permission denied/, f);
     assert.equal(await db.rpc('anon', {}, 'kingdom_awake'), 'awake');
   });
   it('not even the owner can reach the PIN, the code or the helpers behind the locks', async () => {
     const c = await opened(me);
-    for (const t of ['pins', 'doors', 'setup']) await assert.rejects(db.as('authenticated', c, `select * from kingdom_private.${t}`), /permission denied/, t);
-    for (const f of ['open_door()', `store_pin('1111')`, `try_pin('1111')`, 'new_setup_code()', `right_code('x')`, 'just_signed_in()']) await assert.rejects(db.as('authenticated', c, `select kingdom_private.${f}`), /permission denied/, f);
+    for (const t of ['pins', 'doors', 'setup', 'pass']) await assert.rejects(db.as('authenticated', c, `select * from kingdom_private.${t}`), /permission denied/, t);
+    for (const f of ['open_door()', 'give_pass()', `kind_of('x')`, 'signed_in()', `store_pin('111119')`, `try_pin('111119')`, 'new_setup_code()', `right_code('x')`]) await assert.rejects(db.as('authenticated', c, `select kingdom_private.${f}`), /permission denied/, f);
     for (const [f, a] of [['kingdom_check_code', { code: 'x' }], ['kingdom_owner', {}], ['kingdom_used_code', {}]]) await assert.rejects(owner(c)(f, a), /permission denied/, f);
   });
   it('a login without the PIN sees no numbers and saves nothing', async () => {
@@ -80,7 +80,7 @@ describe('who sees what', () => {
     assert.equal((await owner(open)('kingdom_load')).entries.length, 1);
   });
   it('another person never sees or changes your rows, also with the right PIN of their own', async () => {
-    const mine = await opened(me), theirs = await opened(other, '1357');
+    const mine = await opened(me), theirs = await opened(other, '905172');
     await save(mine, { months: { '2026-11': [{ n: 'Mine', a: 1, t: 'bill' }] } });
     const seen = await owner(theirs)('kingdom_load'); assert.deepEqual([seen.months, seen.entries, seen.settings], [{}, [], {}]);
     await save(theirs, { clean: true, months: { '2026-11': [{ n: 'Theirs', a: 2, t: 'bill' }] } });
@@ -102,36 +102,48 @@ describe('the PIN', () => {
 
   it('first there is none, then it opens the door', async () => {
     const c = await fresh(); assert.equal((await owner(c)('kingdom_door')).pin, false);
-    assert.deepEqual(await owner(c)('kingdom_unlock', { pin: '2468' }), { ok: false, create: true });
-    for (const bad of ['', '123', '12345', 'abcd', null]) assert.deepEqual(await owner(c)('kingdom_create_pin', { pin: bad }), { ok: false });
-    assert.deepEqual(await owner(c)('kingdom_create_pin', { pin: '2468' }), { ok: true }); assert.equal((await owner(c)('kingdom_door')).pin, true);
+    assert.deepEqual(await owner(c)('kingdom_unlock', { pin: '482193' }), { ok: false, create: true });
+    for (const bad of ['', '1234', '12345', '123456', '000000', 'abcd', 'short', 'password1', null]) assert.deepEqual(await owner(c)('kingdom_create_pin', { pin: bad }), { ok: false, weak: true });
+    assert.deepEqual(await owner(c)('kingdom_create_pin', { pin: '482193' }), { ok: true }); assert.equal((await owner(c)('kingdom_door')).pin, true);
     await owner(c)('kingdom_load');
-    assert.deepEqual(await owner(login(me))('kingdom_create_pin', { pin: '9999' }), { ok: false, exists: true }, 'a second device cannot simply choose another');
+    assert.deepEqual(await owner(login(me))('kingdom_create_pin', { pin: '620594' }), { ok: false, exists: true }, 'a second device cannot simply choose another');
   });
   it('five wrong tries close it for five minutes, also for the right one', async () => {
-    const c = await fresh(); await owner(c)('kingdom_create_pin', { pin: '2468' }); const go = pin => owner(login(me))('kingdom_unlock', { pin });
-    for (const left of [4, 3, 2, 1]) assert.deepEqual(await go('1111'), { ok: false, left });
-    assert.deepEqual(await go('1111'), { ok: false, wait: 5 }); assert.deepEqual(await go('2468'), { ok: false, wait: 5 });
-    await later('4 minutes'); assert.deepEqual(await go('2468'), { ok: false, wait: 1 });
-    await later('2 minutes'); assert.deepEqual(await go('1111'), { ok: false, wait: 5 }, 'one more wrong try closes it again');
-    await later('6 minutes'); assert.deepEqual(await go('2468'), { ok: true }); assert.deepEqual(await go('1111'), { ok: false, left: 4 }, 'the right one starts the count anew');
+    const c = await fresh(); await owner(c)('kingdom_create_pin', { pin: '482193' }); const go = pin => owner(login(me))('kingdom_unlock', { pin });
+    for (const left of [4, 3, 2, 1]) assert.deepEqual(await go('111119'), { ok: false, left });
+    assert.deepEqual(await go('111119'), { ok: false, wait: 5 }); assert.deepEqual(await go('482193'), { ok: false, wait: 5 });
+    await later('4 minutes'); assert.deepEqual(await go('482193'), { ok: false, wait: 1 });
+    await later('2 minutes'); assert.deepEqual(await go('111119'), { ok: false, wait: 30 }, 'one more wrong try closes it for longer');
+    await later('31 minutes'); assert.deepEqual(await go('111119'), { ok: false, wait: 120 }); assert.equal((await owner(c)('kingdom_door')).wait, 120);
+    await later('121 minutes'); assert.deepEqual(await go('482193'), { ok: true }); assert.deepEqual(await go('111119'), { ok: false, left: 4 }, 'the right one starts the count anew');
   });
   it('changing it needs the old one and locks your other devices', async () => {
-    const c = await fresh(); await owner(c)('kingdom_create_pin', { pin: '2468' }); const tab = login(me); await owner(tab)('kingdom_unlock', { pin: '2468' });
-    assert.deepEqual(await owner(c)('kingdom_change_pin', { old_pin: '1111', new_pin: '1357' }), { ok: false, left: 4 });
-    assert.deepEqual(await owner(c)('kingdom_change_pin', { old_pin: '2468', new_pin: '13' }), { ok: false });
-    assert.deepEqual(await owner(c)('kingdom_change_pin', { old_pin: '2468', new_pin: '1357' }), { ok: true });
-    await owner(c)('kingdom_load'); await assert.rejects(owner(tab)('kingdom_load'), /LOCKED/); assert.deepEqual(await owner(tab)('kingdom_unlock', { pin: '1357' }), { ok: true });
+    const c = await fresh(); await owner(c)('kingdom_create_pin', { pin: '482193' }); const tab = login(me); await owner(tab)('kingdom_unlock', { pin: '482193' });
+    assert.deepEqual(await owner(c)('kingdom_change_pin', { old_pin: '111119', new_pin: '905172' }), { ok: false, left: 4 });
+    assert.deepEqual(await owner(c)('kingdom_change_pin', { old_pin: '482193', new_pin: '1357' }), { ok: false, weak: true });
+    assert.deepEqual(await owner(c)('kingdom_change_pin', { old_pin: '482193', new_pin: '905172' }), { ok: true });
+    await owner(c)('kingdom_load'); await assert.rejects(owner(tab)('kingdom_load'), /LOCKED/); assert.deepEqual(await owner(tab)('kingdom_unlock', { pin: '905172' }), { ok: true });
   });
-  it('a forgotten PIN can be replaced only right after typing the password', async () => {
-    const c = await fresh(); await owner(c)('kingdom_create_pin', { pin: '2468' });
-    const old = login(me, 11), now = login(me, 2); assert.equal((await owner(old)('kingdom_door')).fresh, false); assert.equal((await owner(now)('kingdom_door')).fresh, true);
-    assert.deepEqual(await owner(old)('kingdom_create_pin', { pin: '8642' }), { ok: false, exists: true }); assert.deepEqual(await owner(now)('kingdom_create_pin', { pin: '8642' }), { ok: true });
+  it('a forgotten PIN can be replaced only with a setup code, never with the password alone', async () => {
+    const c = await fresh(); await owner(c)('kingdom_create_pin', { pin: '482193' }); const now = login(me, 0); assert.deepEqual(await owner(now)('kingdom_create_pin', { pin: '713905' }), { ok: false, exists: true }); assert.equal((await owner(now)('kingdom_door')).may, false);
+    const [{ code }] = await db.sql('select kingdom_private.new_setup_code() code'); assert.deepEqual(await owner(now)('kingdom_use_code', { code: 'AAAA-BBBB-CCCC' }), { ok: false }); assert.deepEqual(await owner(now)('kingdom_use_code', { code }), { ok: true }); assert.deepEqual(await owner(now)('kingdom_use_code', { code }), { ok: false }, 'it works once');
+    assert.equal((await owner(now)('kingdom_door')).may, true); assert.deepEqual(await owner(now)('kingdom_create_pin', { pin: '713905' }), { ok: true }); assert.deepEqual(await owner(login(me, 0))('kingdom_create_pin', { pin: '620594' }), { ok: false, exists: true }, 'and only for one new PIN');
     await assert.rejects(owner(c)('kingdom_load'), /LOCKED/, 'the other devices ask for the new PIN');
   });
+  it('a password with 8 characters or more works like a PIN, and the page gives the same answer about every one', async () => {
+    const c = await fresh(), W = 'vier blaue Enten 🦆'; assert.deepEqual(await owner(c)('kingdom_create_pin', { pin: W }), { ok: true }); assert.equal((await owner(c)('kingdom_door')).kind, 'word'); assert.deepEqual(await owner(login(me))('kingdom_unlock', { pin: W.slice(0, -2) }), { ok: false, left: 4 }); assert.deepEqual(await owner(login(me))('kingdom_unlock', { pin: W }), { ok: true });
+    const K = require('../public/rules.js'), list = ['', '1', '1234', '12345', '123456', '654321', '000000', '121212', '123123', '482193', '4821930', '48219307', '12345678', '98765432', 'abcdefgh', 'ABCDEFGH', 'qwertyuiop', 'aaaaaaaa', 'aabbccdd', 'aabbccdde', 'password', 'Password1!', 'passwords are bad', 'iloveyou.', 'welcome2026', 'correct horse', 'ü'.repeat(40), 'abcdü'.repeat(12), 'abcdü'.repeat(13), '₹₹₹₹12ab', ' '.repeat(9), 'a\nb\tc de f'];
+    for (const p of list) assert.equal((await db.sql('select coalesce(kingdom_private.kind_of($1), $2) k', [p, '']))[0].k, K.pinKind(p), JSON.stringify(p)); assert.ok(list.some(p => K.pinKind(p) === 'word') && list.some(p => K.pinKind(p) === '6'));
+  });
+  it('a login that has ended opens nothing, not even for a moment, and a link in an e-mail is no login', async () => {
+    const c = await fresh(); await owner(c)('kingdom_create_pin', { pin: '482193' }); await owner(c)('kingdom_load'); await db.end(c); for (const [f, a] of [['kingdom_load', {}], ['kingdom_save', { p: {} }], ['kingdom_unlock', { pin: '482193' }], ['kingdom_door', {}], ['kingdom_create_pin', { pin: '482193' }], ['kingdom_change_pin', { old_pin: '482193', new_pin: '905172' }], ['kingdom_use_code', { code: 'x' }]]) await assert.rejects(owner(c)(f, a), /SIGNED_OUT/, f);
+    assert.equal((await db.sql('select count(*)::int n from kingdom_private.doors where session = $1', [c.session_id]))[0].n, 0); assert.deepEqual(await db.as('authenticated', c, 'select * from public.kingdom_months'), []);
+    for (const method of ['otp', 'recovery', 'magiclink', 'oauth']) await assert.rejects(owner({ ...login(me, 0), amr: [{ method, timestamp: Math.floor(Date.now() / 1000) }] })('kingdom_unlock', { pin: '482193' }), /SIGNED_OUT/, method); await assert.rejects(owner({ ...login(me, 0), amr: undefined })('kingdom_door'), /SIGNED_OUT/);
+    const other = login(me, 0); await owner(other)('kingdom_unlock', { pin: '482193' }); await db.pg.exec(`update auth.users set created_at = '2000-01-01' where id = '${me}'`); await db.rpc('service_role', {}, 'kingdom_used_code'); await assert.rejects(owner(other)('kingdom_load'), /SIGNED_OUT/, 'a new password ends every login at once'); await db.pg.exec('delete from kingdom_private.pass');
+  });
   it('locking, and six hours without use, close the door', async () => {
-    const c = await fresh(); await owner(c)('kingdom_create_pin', { pin: '2468' }); await owner(c)('kingdom_lock'); await assert.rejects(owner(c)('kingdom_load'), /LOCKED/);
-    await owner(c)('kingdom_unlock', { pin: '2468' }); await db.sql(`update kingdom_private.doors set until = now() + interval '1 minute'`); await owner(c)('kingdom_load');
+    const c = await fresh(); await owner(c)('kingdom_create_pin', { pin: '482193' }); await owner(c)('kingdom_lock'); await assert.rejects(owner(c)('kingdom_load'), /LOCKED/);
+    await owner(c)('kingdom_unlock', { pin: '482193' }); await db.sql(`update kingdom_private.doors set until = now() + interval '1 minute'`); await owner(c)('kingdom_load');
     assert.ok((await db.sql(`select until > now() + interval '5 hours' ok from kingdom_private.doors where owner = $1`, [me]))[0].ok, 'every use keeps it open');
     await db.sql(`update kingdom_private.doors set until = now() - interval '1 second'`); await assert.rejects(owner(c)('kingdom_load'), /LOCKED/);
   });
@@ -146,6 +158,11 @@ describe('one save', () => {
     await save(c, { settings: { values: { dailyLimit: 9000, star1: 10 }, emis: [{ name: 'Laptop' }], cards: [{ n: 'Axis' }] } });
     const s = (await save(c, { settings: { values: { dailyLimit: 8000 }, cards: [] } })).settings;
     assert.deepEqual(s, { values: { dailyLimit: 8000, star1: 10 }, emis: [{ name: 'Laptop' }], cards: [] });
+  });
+  it('no number that is none, and not more than the app can hold', async () => {
+    for (const a of ['NaN', '1e400', 'x', null, 0]) await assert.rejects(save(c, { entries: [E('odd001', { a })] }), String(a));
+    await db.sql(`insert into public.kingdom_entries (owner, id, d, a, t) select $1, 'many-' || lpad(i::text, 6, '0'), '2026-01-01', 1, 'daily' from generate_series(1, 20000) i`, [me]); await assert.rejects(save(c, { entries: [E('one-too-many')] }), /TOO_MANY/); await save(c, { gone: ['many-000001'], entries: [E('fits-again')] });
+    await db.sql(`delete from public.kingdom_entries where owner = $1`, [me]);
   });
   it('entries: sent twice is there once, a change keeps its place, a deleted one is gone', async () => {
     await save(c, { entries: [E('aaaaaa'), E('bbbbbb', { n: 'Bus', a: 30 })] }); let s = await save(c, { entries: [E('aaaaaa', { a: 25 })] });

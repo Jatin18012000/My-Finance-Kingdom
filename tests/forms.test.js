@@ -290,7 +290,7 @@ describe('months, settings and Muse', { concurrency: 4 }, () => {
   });
 
   app('on a Mac: the PIN from the keyboard, and months typed as words', { size: 'mac' }, async (t, g) => {
-    await t.page.keyboard.type('2468', { delay: 20 }); await t.quiet();
+    await t.page.keyboard.type('482193', { delay: 20 }); await t.quiet();
     await t.act('settings').click(); await t.$('.ov summary').filter({ hasText: 'EMIs' }).click(); await press(t, 'more', 'emi');
     /* Safari on a Mac has no month picker: it shows a plain text box */
     const asText = () => t.app.evaluate(() => document.querySelectorAll('.ov input[type="month"]').forEach(x => { const v = x.value; x.type = 'text'; x.value = v; })); await asText();

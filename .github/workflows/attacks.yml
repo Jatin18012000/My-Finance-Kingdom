@@ -1,0 +1,79 @@
+# Runs every test and every attack with each change, and once a week by itself, because new flaws in old libraries become known all the time.
+# Everything runs against copies with invented data, and no secret is needed. In your own copy of this project nothing of this runs.
+name: Attacks and tests
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "41 3 * * 1" # Mondays, 9:11 in the morning in India
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: attacks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    if: github.repository == 'Jatin18012000/My-Finance-Kingdom'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [locks, attacks, screens, forms, sizes, world]
+    defaults:
+      run:
+        working-directory: tests
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm install --no-save playwright@1 && npx playwright install --with-deps chromium
+      - run: npm run test:${{ matrix.part }}
+
+  races:
+    if: github.repository == 'Jatin18012000/My-Finance-Kingdom'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust # a throw-away database inside this run, nobody else can reach it
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 12
+    defaults:
+      run:
+        working-directory: tests
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run test:races
+        env:
+          KINGDOM_PG: postgres://postgres@127.0.0.1:5432/postgres
+
+  libraries:
+    if: github.repository == 'Jatin18012000/My-Finance-Kingdom'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: node tests/libraries.js

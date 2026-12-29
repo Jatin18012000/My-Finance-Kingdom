@@ -8,7 +8,7 @@
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto'), os = require('os');
 process.env.KINGDOM_ZONE = process.env.KINGDOM_ZONE || Intl.DateTimeFormat().resolvedOptions().timeZone || ''; /* the days of this computer */
 const K = require('../public/rules.js'), sheet = require('../api/sheet.js');
-const PUBLIC = path.join(__dirname, '..', 'public'), HOURS = 6 * 3600000, TRIES = 5, REST = 5 * 60000, COPIES = 30;
+const PUBLIC = path.join(__dirname, '..', 'public'), HOURS = 6 * 3600000, COPIES = 30;
 const KIND = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.bin': 'application/octet-stream', '.txt': 'text/plain; charset=utf-8', '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' };
 /* the same security headers as on Vercel, but the page may talk to this computer only */
 const HEADERS = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'vercel.json'), 'utf8')).headers[0].headers.filter(h => h.key !== 'Strict-Transport-Security').map(h => [h.key, h.value.replace(/connect-src [^;]+;/, "connect-src 'self';")]);
@@ -32,28 +32,28 @@ function keeper(folder) {
     aside() { fs.mkdirSync(copies, { recursive: true }); write(path.join(copies, `before-${new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-')}.json`), JSON.stringify(box, null, 1)); drop(/^before-[\d-]+\.json$/, 10); }
   };
 }
-const hash = (pin, salt) => crypto.scryptSync(String(pin), Buffer.from(salt, 'hex'), 32), pinOf = pin => { const salt = crypto.randomBytes(16).toString('hex'); return { salt, hash: hash(pin, salt).toString('hex') }; };
+const hash = (pin, salt) => crypto.scryptSync(String(pin), Buffer.from(salt, 'hex'), 32), pinOf = pin => { const salt = crypto.randomBytes(16).toString('hex'); return { salt, hash: hash(pin, salt).toString('hex'), kind: K.pinKind(pin) }; };
 
 /* ===== what the page may ask, see public/home.js ===== */
 
 function kingdom(folder) {
-  const store = keeper(folder), doors = new Map(), lines = new Set(); let bad = 0, until = 0;
+  const store = keeper(folder), doors = new Map(), lines = new Set(), tries = { here: { bad: 0, until: 0 }, wifi: { bad: 0, until: 0 } }; /* counted apart, so a stranger in the Wi-Fi cannot lock you out at your own computer */
   const open = t => { const u = doors.get(t); if (!u || u < Date.now()) { doors.delete(t); throw new Error('LOCKED'); } doors.set(t, Date.now() + HOURS); }, enter = r => { const t = crypto.randomBytes(24).toString('hex'); doors.set(t, Date.now() + HOURS); return { ...r, door: t }; };
-  function tryPin(pin) {
-    const p = store.box.pin; if (!p) return { ok: false, create: true }; if (until > Date.now()) return { ok: false, wait: Math.ceil((until - Date.now()) / 60000) };
-    if (crypto.timingSafeEqual(hash(pin, p.salt), Buffer.from(p.hash, 'hex'))) { bad = until = 0; return { ok: true }; } bad += 1; if (bad >= TRIES) { until = Date.now() + REST; return { ok: false, wait: REST / 60000 }; } return { ok: false, left: TRIES - bad };
+  function tryPin(pin, here) {
+    const p = store.box.pin, c = here ? tries.here : tries.wifi; if (!p) return { ok: false, create: true }; if (c.until > Date.now()) return { ok: false, wait: Math.ceil((c.until - Date.now()) / 60000) };
+    if (typeof pin === 'string' && pin.length <= 200 && crypto.timingSafeEqual(hash(pin, p.salt), Buffer.from(p.hash, 'hex'))) { c.bad = c.until = 0; return { ok: true }; }
+    c.bad += 1; const rest = K.restAfter(c.bad); c.until = rest ? Date.now() + rest * 60000 : 0; return rest ? { ok: false, wait: rest } : { ok: false, left: 5 - c.bad };
   }
-  const four = pin => /^\d{4}$/.test(String(pin));
   return {
     store, lines, isOpen: t => (doors.get(t) || 0) > Date.now(),
     /** here: the request comes from this computer itself. door: the ticket of a browser that gave the PIN. */
     ask(what, args, door, here) {
-      if (what === 'door') return { pin: !!store.box.pin, fresh: false };
-      if (what === 'unlock') { const r = tryPin(args[0]); return r.ok ? enter({ ok: true, raw: store.box.raw }) : r; }
-      if (what === 'createPin') { if (store.box.pin) return { ok: false, exists: true }; if (!here) throw new Error('FIRST_AT_HOME'); if (!four(args[0])) return { ok: false }; store.keep({ pin: pinOf(args[0]) }); return enter({ ok: true, raw: store.box.raw }); }
+      if (what === 'door') return { pin: !!store.box.pin, kind: store.box.pin ? store.box.pin.kind || '4' : '6' }; /* 4 digits: from the first version, until you change it */
+      if (what === 'unlock') { const r = tryPin(args[0], here); return r.ok ? enter({ ok: true, raw: store.box.raw }) : r; }
+      if (what === 'createPin') { if (store.box.pin) return { ok: false, exists: true }; if (!here) throw new Error('FIRST_AT_HOME'); if (!K.pinKind(args[0])) return { ok: false, weak: true }; store.keep({ pin: pinOf(args[0]) }); return enter({ ok: true, raw: store.box.raw }); }
       if (what === 'lock') { doors.delete(door); return { ok: true }; }
       open(door);
-      if (what === 'changePin') { const r = tryPin(args[0]); if (!r.ok) return r; if (!four(args[1])) return { ok: false }; store.keep({ pin: pinOf(args[1]) }); for (const t of doors.keys()) if (t !== door) doors.delete(t); return { ok: true }; }
+      if (what === 'changePin') { const r = tryPin(args[0], here); if (!r.ok) return r; if (!K.pinKind(args[1])) return { ok: false, weak: true }; store.keep({ pin: pinOf(args[1]) }); for (const t of doors.keys()) if (t !== door) doors.delete(t); return { ok: true }; }
       if (what === 'load') return store.box.raw;
       if (what === 'save') { const p = args[0]; if (!p || typeof p !== 'object') throw new Error('BAD_SAVE'); const was = store.box.raw; if (p.clean && !was.settings.sample && (was.entries.length || Object.keys(was.months).length)) store.aside(); store.keep({ raw: K.saved(was, p) }); for (const l of lines) l(store.box.raw.pulse); return store.box.raw; }
       throw new Error('UNKNOWN');
@@ -69,7 +69,7 @@ const body = (req, max) => new Promise((ok, no) => { const parts = []; let n = 0
 
 /** folder: where the numbers lie. wifi: other devices in the same network may open it too. */
 function createServer({ folder, wifi = false }) {
-  const home = kingdom(folder), names = () => new Set(['localhost', '127.0.0.1', '[::1]', ...(wifi ? [...addresses(), os.hostname().toLowerCase(), os.hostname().toLowerCase().replace(/\.local$/, '') + '.local'] : [])]);
+  const home = kingdom(folder), names = () => { const own = os.hostname().toLowerCase(); return new Set(['localhost', '127.0.0.1', '[::1]', ...(wifi ? [...addresses(), ...(own ? [own, own.replace(/\.local$/, '') + '.local'] : [])] : [])]); };
   const server = http.createServer(async (req, res) => {
     const say = (status, v, more = {}) => { res.writeHead(status, { ...Object.fromEntries(HEADERS), 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...more }); res.end(JSON.stringify(v)); };
     try {
@@ -78,7 +78,7 @@ function createServer({ folder, wifi = false }) {
       if (req.method === 'POST') { const from = req.headers.origin; if (from && from !== `http://${host}`) return say(403, { error: 'WRONG_ADDRESS' }); if (!/^application\/json/.test(req.headers['content-type'] || '')) return say(415, { error: 'JSON_ONLY' }); }
       if (url.pathname === '/api/home') {
         if (req.method !== 'POST') return say(405, { error: 'POST_ONLY', app: 'my-finance-kingdom', folder: here ? folder : undefined });
-        let p; try { p = JSON.parse(await body(req, 20e6)); } catch (e) { return say(400, { error: 'BAD_SAVE' }); }
+        let p; try { p = JSON.parse(await body(req, home.isOpen(cookie(req)) ? 20e6 : 5000)); } catch (e) { return say(400, { error: 'BAD_SAVE' }); } if (!p || typeof p !== 'object') return say(400, { error: 'BAD_SAVE' });
         try { const { door, ...r } = home.ask(String(p.what), Array.isArray(p.args) ? p.args : [], cookie(req), here); return say(200, r, door ? { 'Set-Cookie': `mfk=${door}; HttpOnly; SameSite=Strict; Path=/` } : {}); } catch (e) { return say(200, { error: /^[A-Z_]+$/.test(e.message) ? e.message : 'SERVER' }); }
       }
       if (url.pathname === '/api/live') {

@@ -10,13 +10,24 @@ const inNode = typeof module === 'object' && !!module.exports, K = inNode ? requ
 
 /* ===== an .xlsx file is a zip of small XML files ===== */
 
-const unxml = s => s.replace(/&(?:#x([0-9a-f]+)|#(\d+)|(\w+));/gi, (x, hex, dec, name) => (hex ? String.fromCodePoint(parseInt(hex, 16)) : dec ? String.fromCodePoint(+dec) : { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }[name] || x));
+/* A budget is small. Whatever is far bigger than one, or was made to keep the app busy for ever, is refused instead of read. */
+const LIMIT = { file: 12e6, text: 80e6, rows: 50000, cols: 400, cells: 600000, tabs: 60, list: 300, lines: 20000 }, big = () => { throw new Error('BIG_SHEET'); }, broken = () => { throw new Error('NO_SHEET'); };
+const sign = n => (n > 0 && n <= 0x10ffff && (n < 0xd800 || n > 0xdfff) ? String.fromCodePoint(n) : ''), NAMED = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+const unxml = s => s.replace(/&(?:#x([0-9a-f]{1,8})|#(\d{1,8})|(amp|lt|gt|quot|apos));/gi, (x, hex, dec, name) => (hex ? sign(parseInt(hex, 16)) : dec ? sign(+dec) : NAMED[name.toLowerCase()]));
 const attr = (s, name) => { const m = new RegExp(`(?:^|\\s)${name}="([^"]*)"`).exec(s); return m ? unxml(m[1]) : ''; };
-/* every <name ...>...</name> in a text, whatever letters some programs put in front of the name */
-const tags = (s, name) => [...s.matchAll(new RegExp(`<(?:\\w+:)?${name}(\\s[^>]*?)?(?:/>|>([\\s\\S]*?)</(?:\\w+:)?${name}>)`, 'g'))].map(m => ({ at: m[1] || '', in: m[2] || '' }));
+/* every <name ...>...</name> in a text, whatever letters some programs put in front of the name. It goes through the text once, from front to back. */
+function tags(s, name) {
+  const start = new RegExp(`<((?:\\w+:)?${name})(?=[\\s/>])`, 'g'), out = []; let m;
+  while ((m = start.exec(s))) {
+    const from = start.lastIndex, end = s.indexOf('>', from); if (end < 0) broken(); const empty = s[end - 1] === '/', close = empty ? end + 1 : s.indexOf(`</${m[1]}>`, end); if (close < 0) broken();
+    start.lastIndex = empty ? close : close + m[1].length + 3; out.push({ at: s.slice(from, empty ? end - 1 : end), in: empty ? '' : s.slice(end + 1, close), first: m.index, last: start.lastIndex });
+  }
+  return out;
+}
+const without = (s, name) => { let out = '', i = 0; for (const t of tags(s, name)) { out += s.slice(i, t.first); i = t.last; } return out + s.slice(i); };
 
 async function unzip(bytes) {
-  const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), text = new TextDecoder(), files = new Map(); let end = -1;
+  if (bytes.length > LIMIT.file) big(); const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), text = new TextDecoder(), files = new Map(); let end = -1, left = LIMIT.text;
   for (let i = bytes.length - 22; i >= 0 && i > bytes.length - 66000; i--) if (v.getUint32(i, true) === 0x06054b50) { end = i; break; }
   if (end < 0) throw new Error('NO_SHEET');
   for (let n = v.getUint16(end + 10, true), i = v.getUint32(end + 16, true); n > 0; n--) {
@@ -26,24 +37,30 @@ async function unzip(bytes) {
   }
   return async name => {
     const f = files.get(name); if (!f) return '';
-    if (f.how === 0) return text.decode(f.data);
-    return new Response(new Blob([f.data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+    if (f.how === 0) { left -= f.data.length; if (left < 0) big(); return text.decode(f.data); }
+    const from = new Blob([f.data]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader(), parts = []; /* a small file can hold gigabytes of nothing, so it is counted while it unfolds */
+    for (;;) { const { done, value } = await from.read(); if (done) break; left -= value.length; if (left < 0) { from.cancel().catch(() => {}); big(); } parts.push(value); }
+    return text.decode(await new Blob(parts).arrayBuffer());
   };
 }
 /* {tab name: [[cell, cell, ...], ...]}, numbers as numbers, everything else as text */
 async function tables(bytes) {
+  try { return await open(bytes); } catch (e) { throw /^(BIG_SHEET|NO_SHEET)$/.test(e.message) ? e : new Error('NO_SHEET'); } /* cut off or damaged */
+}
+async function open(bytes) {
   const file = await unzip(bytes), book = await file('xl/workbook.xml'); if (!book) throw new Error('NO_SHEET');
   const links = Object.fromEntries(tags(await file('xl/_rels/workbook.xml.rels'), 'Relationship').map(r => [attr(r.at, 'Id'), attr(r.at, 'Target').replace(/^\/?(?:xl\/)?/, 'xl/')]));
-  const words = s => tags(s.replace(/<(?:\w+:)?rPh[\s\S]*?<\/(?:\w+:)?rPh>/g, ''), 't').map(t => unxml(t.in)).join(''), shared = tags(await file('xl/sharedStrings.xml'), 'si').map(s => words(s.in));
-  const colOf = ref => [...ref.replace(/[^A-Z]/g, '')].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0) - 1, out = {}, from1904 = /date1904="(?:1|true)"/.test(book);
-  for (const s of tags(book, 'sheet')) {
+  const words = s => tags(s.includes('rPh') ? without(s, 'rPh') : s, 't').map(t => unxml(t.in)).join(''), shared = tags(await file('xl/sharedStrings.xml'), 'si').map(s => words(s.in));
+  const colOf = ref => [...ref.replace(/[^A-Z]/g, '')].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0) - 1, out = Object.create(null), from1904 = /date1904="(?:1|true)"/.test(book), all = tags(book, 'sheet'); let cells_ = 0; if (all.length > LIMIT.tabs) big();
+  for (const s of all) {
     const rows = []; let r = -1;
     for (const row of tags(await file(links[attr(s.at, '(?:\\w+:)?id')]), 'row')) {
-      r = attr(row.at, 'r') ? +attr(row.at, 'r') - 1 : r + 1; const cells = rows[r] = []; let c = -1;
+      r = attr(row.at, 'r') ? +attr(row.at, 'r') - 1 : r + 1; if (!Number.isInteger(r) || r < 0) broken(); const cells = []; let c = -1, some = false;
       for (const x of tags(row.in, 'c')) {
-        c = attr(x.at, 'r') ? colOf(attr(x.at, 'r')) : c + 1; const kind = attr(x.at, 't'), v = (tags(x.in, 'v')[0] || {}).in;
+        c = attr(x.at, 'r') ? colOf(attr(x.at, 'r')) : c + 1; if (!x.in) continue; if (++cells_ > LIMIT.cells) big(); if (c < 0 || c >= LIMIT.cols) { if (/<(?:\w+:)?(?:v|is)[\s>]/.test(x.in)) big(); continue; } some = true; const kind = attr(x.at, 't'), v = (tags(x.in, 'v')[0] || {}).in;
         cells[c] = kind === 's' ? shared[+v] || '' : kind === 'inlineStr' ? words(x.in) : kind === 'str' ? unxml(v || '') : kind === 'b' ? (v === '1' ? 'yes' : 'no') : kind === 'e' || v === undefined || v === '' ? '' : Number(v);
       }
+      if (r < LIMIT.rows) rows[r] = cells; else if (some) big(); /* far below the numbers there are often a few empty rows */
     }
     out[attr(s.at, 'name')] = rows;
   }
@@ -148,7 +165,7 @@ function list(book, shift, now) {
     const body = rows.slice(h + 1), cell = (r, f) => (at[f] === undefined || blank(r[at[f]]) ? '' : r[at[f]]), amounts = body.map(r => cell(r || [], 'amt')), signs = amounts.map(money), days = body.map(r => SLASH.exec(tidy(cell(r || [], 'day')))).filter(Boolean), before = out.length, mine = new Map();
     const both = amounts.some(marked) || (signs.some(n => n < 0) && signs.some(n => n > 0)), us = days.some(m => +m[2] > 12) && !days.some(m => +m[1] > 12); /* a minus means spent only when the list has both. 12/21/2026 shows that the month comes first */
     body.forEach((r, i) => {
-      if (!r || r.every(blank)) return; const d = cell(r, 'day') === '' ? '' : dayOf(cell(r, 'day'), shift, us), word = cell(r, 'type'), n = String(cell(r, 'name')).trim(), given = String(cell(r, 'kind')).trim(), known = word === '' ? '' : isIn(word) ? 'in' : isOut(word) ? 'out' : oneOf(TYPES, word), kind = given || (word !== '' && !known ? String(word).trim() : '');
+      if (!r || r.every(blank)) return; if (out.length > LIMIT.lines) big(); const d = cell(r, 'day') === '' ? '' : dayOf(cell(r, 'day'), shift, us), word = cell(r, 'type'), n = String(cell(r, 'name')).trim(), given = String(cell(r, 'kind')).trim(), known = word === '' ? '' : isIn(word) ? 'in' : isOut(word) ? 'out' : oneOf(TYPES, word), kind = given || (word !== '' && !known ? String(word).trim() : '');
       const a = money(cell(r, 'amt')), spent = Math.abs(money(cell(r, 'out'))), came = Math.abs(money(cell(r, 'in'))), parts = spent || came ? [[spent, known && known !== 'in' ? known : 'out'], [came, known && known !== 'out' ? known : 'in']].filter(x => x[0]) : a ? [[Math.abs(a), known || (both ? (a > 0 ? 'in' : 'out') : byWords(BY_TAB, tab) || 'out')]] : [];
       const ok = d && parts.length && parts.every(([amount, t]) => {
         if (t === 'in') t = /\b(salary|sal|payroll|wages|stipend|pension)\b/i.test(`${n} ${kind}`) ? 'income' : 'bonus'; if (t === 'out') t = byWords(BY_NAME, `${n} ${kind}`) || 'daily';
@@ -168,8 +185,8 @@ function list(book, shift, now) {
 /** bytes: the file. Gives {patch, found, problems}. patch is one save that replaces everything, or null when a row needs a look. */
 async function read(bytes, now = Date.now()) {
   const { out: book, shift } = await tables(new Uint8Array(bytes)), problems = [], bad = (t, r, words) => problems.push(`${t.tab}, row ${r.row}: ${words}`), get = name => rowsOf(book, TABS[name]) || { rows: [], none: true };
-  const T = Object.fromEntries(Object.keys(TABS).map(k => [k, get(k)])), ours = ['emis', 'months', 'days', 'owns', 'chests'].some(k => !T[k].none && Object.keys(T[k].at).length && plain(T[k].tab) === plain(TABS[k].name));
-  if (!ours) { const r = list(book, shift, now); if (r && (r.patch || Object.values(T).every(t => t.none))) return r; } if (Object.values(T).every(t => t.none)) throw new Error('NO_SHEET');
+  const T = Object.fromEntries(Object.keys(TABS).map(k => [k, get(k)])), many = Object.keys(T).some(k => T[k].rows.length > (k === 'months' || k === 'days' ? LIMIT.lines : LIMIT.list)), ours = ['emis', 'months', 'days', 'owns', 'chests'].some(k => !T[k].none && Object.keys(T[k].at).length && plain(T[k].tab) === plain(TABS[k].name));
+  if (many && ours) big(); if (!ours) { const r = list(book, shift, now); if (r && r.found.entries > LIMIT.lines) big(); if (r && (r.patch || Object.values(T).every(t => t.none))) return r; } if (Object.values(T).every(t => t.none)) throw new Error('NO_SHEET');
   const amount = (t, r, v, what, need) => { if (v === '') { if (need) bad(t, r, `${what} is missing.`); return 0; } const n = K.num_(v); if (!n && !/^[₹\s]*0/.test(String(v))) bad(t, r, `${what} "${v}" is not a number.`); if (Math.abs(n) >= 1e9) bad(t, r, `${what} ${v} is too big.`); return n; };
   const month = (t, r, v, what, need) => { if (v === '') { if (need) bad(t, r, `${what} is missing.`); return ''; } const k = monthOf(v, shift); if (!k) bad(t, r, `${what} "${v}" is not a month. Write it like Dec 2026.`); return k; };
   const day = (t, r, v, what, need) => { if (v === '') { if (need) bad(t, r, `${what} is missing.`); return ''; } const d = dayOf(v, shift); if (!d) bad(t, r, `${what} "${v}" is not a day. Write it like 3 Dec 2026.`); return d; };
@@ -198,7 +215,7 @@ async function read(bytes, now = Date.now()) {
 
   const lines = {}; T.months.rows.forEach(r => {
     const k = month(T.months, r, r.month, 'the month', true), t = type(T.months, r, TYPES, r.type, 'the type'), a = amount(T.months, r, r.amt, 'the amount', true), n = name(T.months, r); if (!k || !t) return;
-    (lines[k] = lines[k] || []).push({ n, a, t, e: t === 'emi' ? n : undefined, unpaid: t === 'card' && (no(r.paid) || /not paid/i.test(r.note || '')) });
+    if ((lines[k] || []).length >= LIMIT.list * 3) big(); (lines[k] = lines[k] || []).push({ n, a, t, e: t === 'emi' ? n : undefined, unpaid: t === 'card' && (no(r.paid) || /not paid/i.test(r.note || '')) });
   });
   const entries = []; T.days.rows.forEach((r, i) => {
     const t = type(T.days, r, TYPES, r.type === undefined || r.type === '' ? 'daily' : r.type, 'the type'), d = day(T.days, r, r.day, 'the day', true), a = amount(T.days, r, r.amt, 'the amount', true), via = r.via === undefined || r.via === '' ? '' : type(T.days, r, PAID, r.via, 'paid with'); if (!t || !d || !a) return;

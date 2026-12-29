@@ -15,6 +15,8 @@ const SIZES = { phone: 'iPhone 15', small: 'iPhone SE', big: 'iPhone 15 Pro Max'
 /** A window on a MacBook: a mouse and a keyboard, no touch. */
 const WINDOWS = { mac: { width: 1440, height: 790 }, macbig: { width: 1728, height: 1000 }, macsmall: { width: 1000, height: 700 } };
 
+/** As much at once, and as much patience, as this machine can carry: the free one of GitHub has two cores. */
+const CORES = require('os').availableParallelism(), PLACES = CORES >= 4 ? 4 : 2, PATIENCE = CORES >= 4 ? 8000 : 30000;
 let browser = null;
 /** a promise, so tests that start together share one */
 const launch = () => (browser = browser || playwright.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }));
@@ -35,12 +37,12 @@ async function openApp(g, { size = 'phone', login = true, motion = false, scale,
   const { defaultBrowserType, ...device } = WINDOWS[size] ? { viewport: WINDOWS[size], deviceScaleFactor: 2 } : playwright.devices[SIZES[size]];
   const ctx = await (await browser).newContext({ ...device, ...(scale ? { deviceScaleFactor: scale } : {}), locale: 'en-IN', timezoneId: 'Asia/Kolkata', reducedMotion: motion ? 'no-preference' : 'reduce' });
   const page = await ctx.newPage(), t = { g, page, ctx, errors: [], calls: [], answered: 0, blocked: [], google: () => 'NO_GOOGLE', down: false, lose: false, slow: 0 };
-  page.setDefaultTimeout(8000);
+  page.setDefaultTimeout(PATIENCE);
   await page.clock.install({ time: new Date(g.clock.ms) });
   page.on('pageerror', e => t.errors.push(String(e && e.stack || e)));
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|Permissions policy violation/.test(m.text())) t.errors.push('console: ' + m.text()); });
   if (init) await page.addInitScript(init);
-  if (login) await page.addInitScript(v => { try { if (!sessionStorage.getItem('test')) { sessionStorage.setItem('test', '1'); localStorage.setItem('bk-login', v); } } catch (e) { /* no storage on this device */ } }, JSON.stringify(g.session()));
+  if (login) await page.addInitScript(v => { try { if (!sessionStorage.getItem('test')) { sessionStorage.setItem('test', '1'); localStorage.setItem('bk-login', v); localStorage.setItem('bk-pin-kind', '6'); } } catch (e) { /* no storage on this device */ } }, JSON.stringify(g.session()));
   await page.routeWebSocket(/\/realtime\/v1\/websocket/, ws => g.socket(ws));
   t.serve = async route => {
     const req = route.request(), url = new URL(req.url()), cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
@@ -78,9 +80,11 @@ async function openApp(g, { size = 'phone', login = true, motion = false, scale,
     $: s => t.app.locator(s),
     text: async s => (await t.app.locator(s).first().innerText()).replace(/\s+/g, ' ').trim(),
     count: s => t.app.locator(s).count(),
-    async pin(digits = '2468') { for (const d of digits) await t.app.locator(`.pad [data-k="${d}"]`).click(); },
+    async pin(digits = '482193') { for (const d of digits) await t.app.locator(`.pad [data-k="${d}"]`).click(); },
+    /** A password instead of a PIN */
+    async word(w) { await t.app.locator('.lock [data-f="word"]').fill(w); await t.app.locator('.lock .keys .gold').click(); },
     /** Types the PIN (twice the first time) and waits for the numbers. */
-    async enter(pin = '2468') {
+    async enter(pin = '482193') {
       const twice = /Choose/.test(await t.text('.lock h2'));
       await t.pin(pin);
       if (twice) { await t.app.locator('.lock h2', { hasText: 'once more' }).waitFor(); await t.pin(pin); }
@@ -101,4 +105,4 @@ async function openApp(g, { size = 'phone', login = true, motion = false, scale,
 }
 const closeBrowser = async () => { if (browser) await (await browser).close(); browser = null; };
 
-module.exports = { openApp, launch, closeBrowser, ready: !!playwright };
+module.exports = { PLACES, PATIENCE, openApp, launch, closeBrowser, ready: !!playwright };

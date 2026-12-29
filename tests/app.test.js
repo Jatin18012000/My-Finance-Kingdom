@@ -4,7 +4,7 @@
  */
 'use strict';
 const { describe, after } = require('node:test'), assert = require('node:assert/strict');
-const { cloud } = require('./cloud.js'), { closeBrowser } = require('./browser.js'), { sample, typeIn } = require('./sample.js');
+const { cloud } = require('./cloud.js'), { login } = require('./database.js'), { closeBrowser } = require('./browser.js'), { sample, typeIn } = require('./sample.js');
 const { rs, until, shows, toast, server, names, healthy, app, fill, press, formSays, formGone } = require('./steps.js');
 
 const box = (t, f) => t.$(`.login [data-f="${f}"]`), go = t => t.$('.login button[type="submit"]').click(), says = (t, words) => shows(t, '.lock .err', words);
@@ -22,9 +22,9 @@ describe('login', { concurrency: 4 }, () => {
     await signIn(t, 'me@example.com', 'long enough 1', 'WRONG-CODE'); await says(t, 'The setup code is not right'); assert.equal(g.user, null);
     await signIn(t, 'me@example.com', 'password123', g.code); await says(t, 'too easy to guess'); assert.equal(g.user, null);
     await signIn(t, 'me@example.com', 'long enough 1', 'abcd efgh jkmn'); await shows(t, '.lock h2', 'Choose a PIN');
-    await t.pin('2468'); await shows(t, '.lock h2', 'Type it once more'); await t.pin('2469'); await says(t, 'Those two were different'); assert.equal(await t.text('.lock h2'), 'Choose a PIN');
-    await t.enter(); await shows(t, '#secTop', 'Start this month with your salary'); assert.equal(await g.pinIs('2468'), true);
-    assert.ok(!(await t.app.evaluate(() => JSON.stringify(localStorage))).includes('2468'), 'the PIN is not kept on the device');
+    await t.pin('482193'); await shows(t, '.lock h2', 'Type it once more'); await t.pin('482194'); await says(t, 'Those two were different'); assert.equal(await t.text('.lock h2'), 'Choose a PIN');
+    await t.enter(); await shows(t, '#secTop', 'Start this month with your salary'); assert.equal(await g.pinIs('482193'), true);
+    assert.ok(!(await t.app.evaluate(() => JSON.stringify(localStorage))).includes('482193'), 'the PIN is not kept on the device');
   });
 
   app('a second device: email and password once, then only the PIN', { login: false, size: 'mac' }, async (t, g) => {
@@ -34,15 +34,19 @@ describe('login', { concurrency: 4 }, () => {
     await t.page.reload(); await shows(t, '.lock h2', 'Enter your PIN'); await t.enter(); await seen(t, g);
   });
 
-  app('PIN forgotten: the password opens the way to a new one', { size: 'small' }, async (t, g) => {
-    await t.$('[data-k="help"]').click(); await shows(t, '.login', 'Sign in with your password, then choose a new PIN.'); await healthy(t, 'forgot');
-    await t.$('.login [data-k="pin"]').click(); await shows(t, '.lock h2', 'Enter your PIN'); await t.$('[data-k="help"]').click();
-    await signIn(t, g.email, g.password); await shows(t, '.lock h2', 'Choose a PIN'); await t.enter('1357'); await seen(t, { ...g, open: () => g.open('1357') }); assert.equal(await g.pinIs('1357'), true);
+  app('PIN forgotten: a setup code from your own database opens the way to a new one, the password alone does not', { size: 'small' }, async (t, g) => {
+    await t.$('[data-k="help"]').click(); await shows(t, '.lock h2', 'Forgot your PIN?'); await t.$('.how summary').click(); await shows(t, '.how .line', 'select kingdom_private.new_setup_code();'); await healthy(t, 'forgot');
+    await t.$('.lock [data-k="pin"]').click(); await shows(t, '.lock h2', 'Enter your PIN'); await t.$('[data-k="help"]').click();
+    await box(t, 'code').fill('AAAA-BBBB-CCCC'); await go(t); await says(t, 'The setup code is not right'); assert.deepEqual(await g.d.rpc('authenticated', login(g.user, 0), 'kingdom_create_pin', { pin: '905172' }), { ok: false, exists: true });
+    await box(t, 'code').fill(g.code.toLowerCase()); await go(t); await shows(t, '.lock h2', 'Choose a PIN'); await t.enter('905172'); await seen(t, { ...g, open: () => g.open('905172') }); assert.equal(await g.pinIs('905172'), true);
   });
 
   app('password forgotten: a new setup code sets another one, and only for the same email', { login: false }, async (t, g) => {
     await t.$('[data-k="other"]').click(); await signIn(t, 'somebody@example.com', 'a new long one', g.code); await says(t, 'This app belongs to another email address.');
     await signIn(t, g.email, 'a new long one', g.code); await shows(t, '.lock h2', 'Enter your PIN'); assert.equal(g.password, 'a new long one'); await t.enter(); await seen(t, g);
+  });
+  app('password and PIN forgotten: one setup code is enough for both', { login: false }, async (t, g) => {
+    await t.$('[data-k="other"]').click(); await signIn(t, g.email, 'a new long one', g.code); await shows(t, '.lock h2', 'Enter your PIN'); await t.$('[data-k="help"]').click(); await shows(t, '.lock h2', 'Choose a PIN'); await t.enter('905172'); assert.equal(await g.pinIs('905172'), true);
   });
 
   app('signing out leaves nothing behind on this device', {}, async (t, g) => {
@@ -53,7 +57,7 @@ describe('login', { concurrency: 4 }, () => {
   });
 
   app('the login was ended from outside: the numbers leave the screen', {}, async (t, g) => {
-    await t.enter(); g.end(); await t.act('refresh').click(); await shows(t, '.login h2', 'My Finance Kingdom'); assert.equal(await t.count('#secTop'), 0);
+    await t.enter(); await g.end(); await t.act('refresh').click(); await shows(t, '.login h2', 'My Finance Kingdom'); assert.equal(await t.count('#secTop'), 0);
     await signIn(t, g.email, g.password); await t.enter(); await seen(t, g);
   });
 
@@ -67,29 +71,46 @@ describe('PIN and locking', { concurrency: 4 }, () => {
 
   app('wrong PINs are counted, five of them close the door for five minutes', {}, async (t, g) => {
     assert.equal(await t.text('.lock h2'), 'Enter your PIN');
-    for (const left of ['4 tries left', '3 tries left', '2 tries left', '1 try left', 'Wait 5 minutes']) { await t.pin('1111'); await says(t, left); }
-    await t.pin('2468'); await until('the right PIN to be refused', () => names(t).filter(n => n === 'kingdom_unlock').length === 6); await says(t, 'Too many wrong tries'); assert.equal(await t.count('#secTop'), 0);
+    for (const left of ['4 tries left', '3 tries left', '2 tries left', '1 try left', 'Wait 5 minutes']) { await t.pin('111119'); await says(t, left); }
+    await t.pin('482193'); await until('the right PIN to be refused', () => names(t).filter(n => n === 'kingdom_unlock').length === 6); await says(t, 'Too many wrong tries'); assert.equal(await t.count('#secTop'), 0);
     await g.tick(6); await t.enter(); assert.equal(await t.count('#secTop'), 1);
   });
 
   app('the PIN can be changed, and the app locked, from Settings', {}, async t => {
     await t.enter(); await t.act('settings').click();
     await t.$('details[data-sec="app"] summary').click(); await press(t, 'pin');
-    await t.pin('1111'); await shows(t, '.lock h2', /^New PIN$/); await t.pin('1357'); await shows(t, '.lock h2', 'New PIN once more'); await t.pin('1357');
+    await t.pin('111119'); await shows(t, '.lock h2', /^New PIN$/); await t.pin('905172'); await shows(t, '.lock h2', 'New PIN once more'); await t.pin('905172');
     await says(t, 'Wrong PIN. 4 tries left.');
-    await t.pin('2468'); await shows(t, '.lock h2', /^New PIN$/); await t.pin('1357'); await shows(t, '.lock h2', 'New PIN once more'); await t.pin('1357');
+    await t.pin('482193'); await shows(t, '.lock h2', /^New PIN$/); await t.pin('905172'); await shows(t, '.lock h2', 'New PIN once more'); await t.pin('905172');
     await toast(t, 'PIN changed');
     await press(t, 'lock'); await shows(t, '.lock h2', 'Enter your PIN'); assert.equal(await t.count('.ov'), 1);
-    await t.pin('2468'); await says(t, 'Wrong PIN'); await t.enter('1357');
+    await t.pin('482193'); await says(t, 'Wrong PIN'); await t.enter('905172');
   });
 
-  app('away for six minutes: the PIN comes back, and what you typed is still there', {}, async (t, g) => {
+  app('away for six minutes: the PIN comes back, nothing of the numbers is left in the page, and what you typed is still there', {}, async (t, g) => {
     await t.enter(); await t.act('add').click(); await fill(t, { a: '250', n: 'Tea stall' });
-    await t.away(6); await shows(t, '.lock h2', 'Enter your PIN');
-    assert.deepEqual(await t.app.evaluate(() => [...document.querySelectorAll('#app, .ov:not(.lockov)')].map(x => [x.inert, getComputedStyle(x).visibility])), [[true, 'hidden'], [true, 'hidden']], 'nothing behind the PIN can be seen or pressed');
+    await t.away(6); await shows(t, '.lock h2', 'Enter your PIN'); assert.doesNotMatch(await t.app.evaluate(() => document.body.innerHTML), /₹|Salary|Tea stall/); assert.equal(await t.count('.ov'), 1);
     await until('the door in the database', async () => !(await g.d.sql('select 1 from kingdom_private.doors where owner = $1 and session <> $2', [g.user, g.me.session_id])).length);
     await t.enter(); assert.equal(await t.$('.ov [data-f="a"]').inputValue(), '250');
     await press(t, 'save'); await toast(t, '₹250 added'); await formGone(t); assert.equal((await server(g)).entries['2026-12'].filter(e => e.n === 'Tea stall').length, 1);
+  });
+
+  app('a password instead of a PIN: from Settings, for every device, and back to six digits', {}, async (t, g) => {
+    const W = 'four blue ducks fly'; await t.enter(); await t.act('settings').click(); await t.$('details[data-sec="app"] summary').click(); await press(t, 'pin'); await t.pin(); await shows(t, '.lock h2', /^New PIN$/); await healthy(t, 'new PIN');
+    for (const bad of ['123456', '777777', '121212']) { await t.pin(bad); await says(t, 'easy to guess'); } await t.$('.lock [data-k="word"]').click(); await shows(t, '.lock h2', /^New password$/); await healthy(t, 'new password');
+    await t.word('short'); await says(t, 'at least 8 characters'); await t.word('password123'); await says(t, 'easy to guess'); await t.word(W); await shows(t, '.lock h2', 'New password once more'); await t.word(W + 's'); await says(t, 'Those two were different'); await t.word(W); await shows(t, '.lock h2', 'New password once more'); await t.word(W); await toast(t, 'Password changed'); assert.equal(await g.pinIs(W), true);
+    await press(t, 'lock'); await shows(t, '.lock h2', 'Enter your password'); await healthy(t, 'password'); await t.word('four red ducks fly'); await says(t, 'Wrong password. 4 tries left.'); await t.word(W); await t.quiet(); await seen(t, { ...g, open: () => g.open(W) });
+    assert.ok(!(await t.app.evaluate(() => JSON.stringify(localStorage))).includes('ducks'), 'the password is not kept on the device'); await t.page.reload(); await shows(t, '.lock h2', 'Enter your password'); await t.word(W); await t.quiet();
+    await t.act('settings').click(); await t.$('details[data-sec="app"] summary').click(); await shows(t, '.ov [data-do="pin"]', 'Change password'); await press(t, 'pin'); await shows(t, '.lock h2', 'Your password now'); await t.word(W); await shows(t, '.lock h2', /^New PIN$/); await t.pin('905172'); await shows(t, '.lock h2', 'New PIN once more'); await t.pin('905172'); await toast(t, 'PIN changed'); assert.equal(await g.pinIs('905172'), true); await press(t, 'close'); await formGone(t);
+  });
+
+  app('a PIN with 4 digits from the first version still opens it, and the app offers a longer one', {}, async (t, g) => {
+    await g.open(); await g.d.sql(`update kingdom_private.pins set hash = extensions.crypt('2468', extensions.gen_salt('bf', 8)), kind = '4' where owner = $1`, [g.user]); await t.page.reload(); await until('four places', async () => (await t.count('.dots i')) === 4); await healthy(t, 'four digits'); await t.pin('2468'); await t.quiet();
+    await t.act('pin').click(); await shows(t, '.lock h2', 'Your PIN now'); await t.pin('2468'); await until('six places', async () => (await t.count('.dots i')) === 6); await t.pin('905172'); await shows(t, '.lock h2', 'New PIN once more'); await t.pin('905172'); await toast(t, 'PIN changed'); await until('the advice to go', async () => !(await t.count('[data-act="pin"]'))); assert.equal(await g.pinIs('905172'), true);
+  });
+
+  app('another device chose a password: this one asks for it, also when it still thinks of six digits', {}, async (t, g) => {
+    await t.enter(); await g.open(); assert.deepEqual(await g.d.rpc('authenticated', g.me, 'kingdom_change_pin', { old_pin: '482193', new_pin: 'four blue ducks fly' }), { ok: true }); await t.act('refresh').click(); await shows(t, '.lock h2', 'Enter your password'); await t.word('four blue ducks fly'); await t.quiet();
   });
 
   app('a Mac window that stays in sight locks itself after ten minutes without use', { size: 'mac' }, async t => {
@@ -138,7 +159,7 @@ describe('two devices', { concurrency: 4 }, () => {
   });
 
   app('a new PIN on one device locks the other', {}, async (t, g) => {
-    await t.enter(); await g.open(); await g.d.rpc('authenticated', g.me, 'kingdom_change_pin', { old_pin: '2468', new_pin: '1357' });
-    await t.act('refresh').click(); await shows(t, '.lock h2', 'Enter your PIN'); await t.pin('2468'); await says(t, 'Wrong PIN'); await t.enter('1357');
+    await t.enter(); await g.open(); await g.d.rpc('authenticated', g.me, 'kingdom_change_pin', { old_pin: '482193', new_pin: '905172' });
+    await t.act('refresh').click(); await shows(t, '.lock h2', 'Enter your PIN'); await t.pin('482193'); await says(t, 'Wrong PIN'); await t.enter('905172');
   });
 });

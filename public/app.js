@@ -78,6 +78,7 @@ function say(e) {
   const m = String((e && e.message) || e || "");
   if (/LOCKED/.test(m)) return "The app locked itself. Enter your PIN again.";
   if (/SIGNED_OUT/.test(m)) return "Your login has ended. Sign in again.";
+  if (/TOO_MANY/.test(m)) return "That is more than the app can hold. Nothing was changed.";
   if (/WRONG_LOGIN/.test(m)) return "The email or the password is not right.";
   if (/WRONG_CODE/.test(m)) return "The setup code is not right, or it is older than seven days.";
   if (/OTHER_EMAIL/.test(m)) return "This app belongs to another email address. Use the one you signed up with.";
@@ -582,7 +583,7 @@ function kingdomDesc(tiles, stage) {
    6. THE PANELS
    ===================================================================== */
 const EMO = { Food: "🍲", Groceries: "🛒", Transport: "🚕", Fuel: "⛽", Shopping: "🛍️", Health: "💊", Fun: "🎬", Other: "🪙", Travel: "✈️", Home: "🏠", Education: "📚", Gifts: "🎁", Pets: "🐾" };
-const catIcon = c => EMO[c] || "🏷️";
+const catIcon = c => (Object.hasOwn(EMO, c) ? EMO[c] : "🏷️");
 const stars3 = n => `${"★".repeat(n)}<span class="off">${"★".repeat(3 - n)}</span>`;
 const ribbon = (title, ic, tag, green) => `<div class="ribbon"><h2 class="${green ? "green" : ""}">${icon(ic)}${title}</h2>${tag ? `<span class="tag">${tag}</span>` : ""}</div>`;
 const pct = (a, b) => Math.max(0, Math.min(100, b > 0 ? a / b * 100 : 0));
@@ -616,6 +617,8 @@ function notices() {
   if (+st.today.slice(8) <= 10 && S.months[past] && S.months[past].c.inc > 0) add("report-" + past, "📜", `${mName(past)}'s report card is ready`, `${S.months[past].c.stars} of 3 stars. See what got better and what did not.`, btn("report", "Open it", past));
   if (st.hints.length) add("hints", "⚔️", `${plural(st.hints.length, "EMI")} not in Settings yet`, `${st.hints.map(h => h.name).slice(0, 4).join(", ")}: add the last month and they become armies you can defeat.`, btn("settings", "Add them", "emis"));
   else if (!S.cfg.emis.length) add("setup", "⚙️", "Set up your kingdom", "Add your EMIs, savings goals and daily limit in Settings. You only do this once.", btn("settings", "Open Settings", "emis"));
+  if (OLD) add("old-database", "🧱", "Your database needs the newest version", "Paste setup.sql into the SQL Editor of Supabase once more and press Run. Your numbers, your login and your PIN stay.", "");
+  else if (KIND === "4") add("long-pin", "🔒", "Make your PIN longer", "Yours has 4 digits. 6 digits are a hundred times harder to guess, and a password is harder still.", btn("pin", "Change it", "", "sm gold"));
   if (Store.kind === "device" && !S.cfg.sample) {
     const day = memo.get("backup") || "", old = day && day > addDays(st.today, -30);
     if (!old) add("backup-" + now, "💾", "Save a backup", "Your numbers are only on this device. A backup brings them back if it breaks or gets lost.", btn("backup", "Save it", "", "sm gold"));
@@ -1216,6 +1219,7 @@ function twice(b, ask, f) {
 }
 /* Shows the new numbers after a save, and cheers for a new star. "early": too early to cheer. */
 function settle(st, msg, k, early) {
+  if (S.locked) return; /* it locked itself in the meantime. What was saved is there after the PIN */
   const was = k && S.months[k] ? S.months[k].c : null, before = was ? was.stars : 0;
   if (early) lastAch = null;
   take(st); render();
@@ -1574,7 +1578,7 @@ function settings(open) {
       <h3 class="sub2">Bring in</h3>${cfg.sheet && !cfg.sample ? `<p>${sheetWords(cfg.sheet)}</p>` : ""}<div class="chips wrapped">${cfg.sheet && cfg.sheet.kind === "google" ? `<button type="button" class="btn sm gold" data-do="reread">Refresh my sheet</button><button type="button" class="btn sm" data-do="detach">Detach it</button>` : ""}<button type="button" class="btn sm" data-do="way" data-arg="excel">Excel file</button><button type="button" class="btn sm" data-do="way" data-arg="google">Google Sheet</button><button type="button" class="btn sm" data-do="way" data-arg="sample">Sample entries</button></div>
       <h3 class="sub2">Keep a copy</h3><p>A backup is one file with everything in it. Keep one from time to time, for example in iCloud Drive or Google Drive.</p><div class="chips wrapped"><button type="button" class="btn sm" data-do="backup">Save a backup</button><button type="button" class="btn sm" data-do="restore">Bring back a backup</button><button type="button" class="btn sm" data-do="excel">Export to Excel</button></div><input type="file" accept=".json,application/json" hidden aria-label="Backup file">
       <h3 class="sub2">Start over</h3><p>Clears ${cfg.sample ? "the sample entries" : "everything"} and begins with an empty kingdom.</p><div class="chips wrapped"><button type="button" class="btn sm danger" data-do="reset">Reset to zero</button></div>`) +
-    sec("app", Store.kind === "cloud" ? "PIN and login" : "PIN", "", `<div class="chips wrapped"><button type="button" class="btn sm" data-do="pin">Change PIN</button><button type="button" class="btn sm" data-do="lock">Lock now</button>${Store.kind === "cloud" ? `<button type="button" class="btn sm" data-do="out">Sign out on this device</button>` : Store.kind === "device" ? `<button type="button" class="btn sm" data-do="rescue">${Store.hasCode() ? "New rescue code" : "Get a rescue code"}</button>` : ""}</div><p style="margin:8px 0 0">${{ cloud: "The PIN is the same on all your devices. Forgot it? Press “Forgot?” on the PIN screen and sign in with your password.", home: "The PIN is the same on all your devices. Forgot it? Stop the app on your computer and type node start.js new-pin there. Your numbers stay.", device: "Forgot your PIN? Only the rescue code opens your kingdom again. Write it down and keep it away from this device." }[Store.kind]}</p>`);
+    sec("app", Store.kind === "cloud" ? "PIN and login" : "PIN or password", "", `<div class="chips wrapped"><button type="button" class="btn sm" data-do="pin">${KIND === "word" ? "Change password" : "Change PIN"}</button><button type="button" class="btn sm" data-do="lock">Lock now</button>${Store.kind === "cloud" ? `<button type="button" class="btn sm" data-do="out">Sign out on this device</button>` : Store.kind === "device" ? `<button type="button" class="btn sm" data-do="rescue">${Store.hasCode() ? "New rescue code" : "Get a rescue code"}</button>` : ""}</div><p style="margin:8px 0 0">${{ cloud: "A PIN with 6 digits, or a password if you want more. It is the same on all your devices. Forgot it? Press “Forgot?” on the PIN screen. You need a setup code from your own Supabase project.", home: "A PIN with 6 digits, or a password if you want more. It is the same on all your devices. Forgot it? Stop the app on your computer and type node start.js new-pin there. Your numbers stay.", device: "A PIN with 6 digits, or a password if you want more. Forgot it? Only the rescue code opens your kingdom again. Write it down and keep it away from this device." }[Store.kind]}</p>`);
   const read = () => {
     const get = (kind, f) => sh.$$(`.ecard[data-kind="${kind}"]`).map(f), old = e => cfg.emis.find(x => x.id === e) || {};
     return {
@@ -1620,7 +1624,7 @@ function settings(open) {
         const pick = sh.$('input[type="file"]');
         pick.onchange = async () => {
           const file = pick.files[0]; pick.value = ""; sh.dirty = false; if (!file) return;
-          const words = await file.text(); sh.say("");
+          if (file.size > 30e6) return sh.say(say(new Error("NO_BACKUP"))); const words = await file.text(); sh.say("");
           try { Kingdom.restorePatch(words); } catch (e) { return sh.say(say(e)); }
           b.textContent = "Tap again: replaces everything"; b.classList.add("danger");
           this.restore = async () => { const r = await sh.run(b, "Bringing it back…", () => call("restore", words)); if (r) settle(r, "Backup is back"); };
@@ -1739,7 +1743,7 @@ function source(el, way, { use, back }) {
   el.onclick = e => {
     const b = e.target.closest("[data-s]"); if (!b || busy) return; const what = b.dataset.s;
     if (what === "back") return back(); if (what === "start") return draw(START[way]());
-    if (what === "pick") { const pick = $('input[type="file"]', el); pick.onchange = () => { const file = pick.files[0]; pick.value = ""; if (file) wait(b, async () => { if (way === "backup") { const p = Kingdom.restorePatch(await file.text()), n = Object.keys(p.months).length; return show({ patch: p, words: `Found in your backup: ${plural(n, "month")}, ${plural(p.entries.length, "entry", "entries")}.` }); } let r; try { r = await Sheet.read(await file.arrayBuffer()); } catch (x) { throw new Error("NO_SHEET"); } show(r, { kind: "excel", name: file.name.slice(0, 80) }); }); }; return pick.click(); }
+    if (what === "pick") { const pick = $('input[type="file"]', el); pick.onchange = () => { const file = pick.files[0]; pick.value = ""; if (file) wait(b, async () => { if (file.size > (way === "backup" ? 30e6 : 12e6)) throw new Error(way === "backup" ? "NO_BACKUP" : "BIG_SHEET"); if (way === "backup") { const p = Kingdom.restorePatch(await file.text()), n = Object.keys(p.months).length; return show({ patch: p, words: `Found in your backup: ${plural(n, "month")}, ${plural(p.entries.length, "entry", "entries")}.` }); } let r; try { r = await Sheet.read(await file.arrayBuffer()); } catch (x) { throw new Error(/BIG_SHEET/.test(x.message) ? "BIG_SHEET" : "NO_SHEET"); } show(r, { kind: "excel", name: file.name.slice(0, 80) }); }); }; return pick.click(); }
     if (what === "google") { link = val(el, "link"); if (!link) { $(".err", el).textContent = "Paste the link of your sheet first."; return; } return wait(b, async () => show(await readGoogle(link), { kind: "google", link })); }
     if (what === "use") { const [, , f, ask] = use[+b.dataset.i]; if (ask) twice(b, ask, () => wait(b, () => f(save))); else wait(b, () => f(save)); }
   };
@@ -1781,11 +1785,17 @@ async function codeSheet() {
 /* =====================================================================
    9. PIN AND LOCK
    ===================================================================== */
-let pad = null;
+let pad = null, asked = null; /* asked: the question to the store what opens it, while the PIN screen is there already */
+/* What opens the kingdom: "6" digits, a password ("word"), or "4" digits from the first version. OLD: the database has not got the newest setup.sql yet.
+   free: a new PIN may be chosen right now, because a setup code was just used. */
+let KIND = memo.get("pin-kind") || "4", OLD = false, free = false;
+const kindIs = k => { if (k !== KIND) { KIND = k; memo.set("pin-kind", k); if (pad && pad.again) pad.again(); } };
+const know = d => { OLD = Store.kind === "cloud" && !d.kind; free = !!d.may && d.pin; if (d.pin) kindIs(d.kind || "4"); return d; };
+const askDoor = () => { asked = Store.door().then(know); asked.catch(() => { /* the next answer says it */ }); return asked; };
 /* The login. You see it once on every device, and again after "Forgot?" or signing out. */
 function loginCard(mode, msg) {
   if (pad) pad.close();
-  const NOTE = { login: "You do this once on this device. After that your PIN is enough.", forgot: "Sign in with your password, then choose a new PIN.", first: "For your first login, or a new password. The setup code comes from your own Supabase project, see the guide." };
+  const NOTE = { login: "You do this once on this device. After that your PIN is enough.", forgot: "Sign in with your password, then choose a new PIN.", first: "For your first login, or a new password. The setup code comes from your own Supabase project." };
   const ov = document.createElement("div"), box = (f, label, more) => `<label class="f wide">${label}<input data-f="${f}" ${more}></label>`;
   const back = mode === "forgot"; let busy = false;
   ov.className = "ov lockov";
@@ -1795,7 +1805,7 @@ function loginCard(mode, msg) {
     $(".note", ov).textContent = NOTE[mode];
     $(".fgrid", ov).innerHTML = box("email", "Email", 'type="email" name="email" autocomplete="username" autocapitalize="none" spellcheck="false" inputmode="email" maxlength="200"') +
       box("password", first ? "New password (10 characters or more)" : "Password", `type="password" name="password" autocomplete="${first ? "new-password" : "current-password"}" maxlength="72"`) +
-      (first ? box("code", "Setup code", 'name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH-JKMN" maxlength="20"') : "");
+      (first ? box("code", "Setup code", 'name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH-JKMN" maxlength="20"') + codeHelp() : "");
     $('[data-f="email"]', ov).value = mail;
     $(".gold", ov).textContent = first ? "Create my login" : "Sign in"; $('[data-k="other"]', ov).textContent = first ? "I have a login already" : "First time here, or password forgotten?";
     $(".err", ov).textContent = words || "";
@@ -1809,13 +1819,15 @@ function loginCard(mode, msg) {
     if (!mail || !word || (mode === "first" && !code)) { $(".err", ov).textContent = "Fill in every box."; return; }
     busy = b.disabled = true; b.textContent = "One moment…"; $(".err", ov).textContent = "";
     try {
-      const door = await (mode === "first" ? Store.claim(mail, word, code) : Store.signIn(mail, word));
-      if (pad === me) pinPad(!door.pin || back ? "create" : "enter");
+      const door = know(await (mode === "first" ? Store.claim(mail, word, code) : Store.signIn(mail, word)));
+      if (pad === me) pinPad(!door.pin || (back && (OLD || free)) ? "create" : "enter");
     } catch (x) { if (pad === me) { $(".err", ov).textContent = say(x); busy = b.disabled = false; b.textContent = label; } }
   });
   document.body.appendChild(ov); draw(msg); hold(); landGate();
   $(".sheet", ov).focus({ preventScroll: true });
 }
+const CODE_LINE = "select kingdom_private.new_setup_code();";
+const codeHelp = () => `<details class="how"><summary>Where do I get the code?</summary><p>Open your project in Supabase, then <b>SQL Editor</b>. Paste this line and press <b>Run</b>:</p><p class="line">${CODE_LINE}</p></details>`;
 /* The very first start without a login: how do you want to begin? */
 const onPhone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1), installed = () => navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
 function startCard(msg) {
@@ -1831,95 +1843,128 @@ function startCard(msg) {
   };
   document.body.appendChild(ov); choose(msg); hold(); landGate(); $(".sheet", ov).focus({ preventScroll: true });
 }
-/* The PIN is forgotten, and there is no login that could help */
+/* The PIN is forgotten. On this device the rescue code helps, in your own cloud a setup code, and on your own computer a command there. */
 function forgotCard() {
-  if (pad) pad.close(); const ov = document.createElement("div"), device = Store.kind === "device"; ov.className = "ov lockov";
-  ov.innerHTML = `<form class="sheet lock login" role="dialog" aria-modal="true" aria-label="Forgot your PIN" tabindex="-1" novalidate><div class="castle" aria-hidden="true">🏰</div><h2>Forgot your PIN?</h2>${device ? `<p class="note">Type your rescue code. Then you choose a new PIN, and all your numbers are still there.</p><div class="fgrid"><label class="f wide">Rescue code<input data-f="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH-JKMN" maxlength="20"></label></div><div class="err" role="alert"></div><button class="btn gold" type="submit">Open with the code</button><button class="link" type="button" data-k="over">I have no code: start all over</button>` : `<p class="note">Your kingdom lies on the computer that runs it. Go there, stop it with Ctrl + C, and type:</p><div class="codebox" style="font-size:17px;letter-spacing:0">node start.js new-pin</div><p class="note">Then start it again and choose a new PIN. All your numbers stay.</p><div class="err" role="alert"></div>`}<button class="link" type="button" data-k="pin">Back to the PIN</button></form>`;
+  if (free) return pinPad("create", { back: false });
+  if (OLD) return loginCard("forgot");
+  if (pad) pad.close(); const ov = document.createElement("div"), device = Store.kind === "device", cloud = Store.kind === "cloud", what = KIND === "word" ? "password" : "PIN"; ov.className = "ov lockov";
+  const code = name => `<div class="fgrid"><label class="f wide">${name}<input data-f="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH-JKMN" maxlength="20"></label></div>`, err = `<div class="err" role="alert"></div>`;
+  const BODY = {
+    device: () => `<p class="note">Type your rescue code. Then you choose a new PIN or password, and all your numbers are still there.</p>${code("Rescue code")}${err}<button class="btn gold" type="submit">Open with the code</button><button class="link" type="button" data-k="over">I have no code: start all over</button>`,
+    cloud: () => `<p class="note">Type a setup code from your own Supabase project. Then you choose a new PIN or password, and all your numbers are still there.</p>${code("Setup code")}${codeHelp()}${err}<button class="btn gold" type="submit">Go on</button>`,
+    home: () => `<p class="note">Your kingdom lies on the computer that runs it. Go there, stop it with Ctrl + C, and type:</p><div class="codebox" style="font-size:17px;letter-spacing:0">node start.js new-pin</div><p class="note">Then start it again and choose a new one. All your numbers stay.</p>${err}`
+  };
+  ov.innerHTML = `<form class="sheet lock login" role="dialog" aria-modal="true" aria-label="Forgot your ${what}" tabindex="-1" novalidate><div class="castle" aria-hidden="true">🏰</div><h2>Forgot your ${what}?</h2>${BODY[Store.kind]()}<button class="link" type="button" data-k="pin">Back to the ${what}</button></form>`;
   const me = pad = { close() { ov.remove(); if (pad === me) pad = null; hold(); } }, over = $('[data-k="over"]', ov);
   $('[data-k="pin"]', ov).addEventListener("click", () => pinPad("enter")); if (over) over.addEventListener("click", () => twice(over, "Tap again: deletes everything here", () => { Store.forget(); startCard("Everything here is cleared. A backup brings your numbers back."); }));
-  $("form", ov).addEventListener("submit", async e => { e.preventDefault(); const b = $(".gold", ov); if (!b || b.disabled) return; const code = val(ov, "code"), err = w => { $(".err", ov).textContent = w; }; if (!code) return err("Type the code first."); b.disabled = true; err(""); try { const r = await Store.rescue(code); if (pad !== me) return; if (r.ok) return pinPad("create", { back: false }); err(r.wait ? `Too many wrong tries. Wait ${plural(r.wait, "minute")}.` : r.left ? `That is not the code. ${r.left} ${r.left === 1 ? "try" : "tries"} left.` : "That is not the code."); } catch (x) { err(say(x)); } b.disabled = false; });
+  $("form", ov).addEventListener("submit", async e => {
+    e.preventDefault(); const b = $(".gold", ov); if (!b || b.disabled) return; const v = val(ov, "code"), no = w => { $(".err", ov).textContent = w; }; if (!v) return no("Type the code first."); b.disabled = true; no("");
+    try {
+      const r = await (device ? Store.rescue(v) : Store.useCode(v)); if (pad !== me) return; if (r.ok) return pinPad("create", { back: false });
+      no(r.wait ? tooMany(r.wait) : cloud ? say(new Error("WRONG_CODE")) : r.left ? `That is not the code. ${r.left} ${r.left === 1 ? "try" : "tries"} left.` : "That is not the code.");
+    } catch (x) { if (pad !== me) return; no(say(x)); if (/SIGNED_OUT/.test(x.message)) return signedOut(); }
+    b.disabled = false;
+  });
   document.body.appendChild(ov); hold(); landGate(); $(".sheet", ov).focus({ preventScroll: true });
 }
+const tooMany = minutes => `Too many wrong tries. Wait ${minutes < 60 ? plural(minutes, "minute") : plural(Math.ceil(minutes / 60), "hour")}.`;
 /* The login of this device has ended: here, or because you signed out. Nothing of the numbers stays on the screen. */
 function signedOut() {
   if (pad && (pad.login || pad.start)) return;
-  S.locked = true; S.st = null; S.months = {}; S.sel = null; S.drawn = ""; UI.quick = UI.quickId = ""; NET.run += 1; NET.state = "ok";
-  sheets.slice().forEach(x => x.close()); partyOver();
-  document.body.classList.add("locked"); $("#app").innerHTML = ""; landClear();
+  S.locked = true; S.sel = null; UI.quick = UI.quickId = ""; NET.run += 1; NET.state = "ok";
+  sheets.slice().forEach(x => x.close()); partyOver(); wipe();
+  document.body.classList.add("locked"); landClear();
   if (Store.kind === "cloud") loginCard("login"); else startCard();
 }
-/* first: at the first start, {save: the numbers to begin with, once: a PIN for the sample entries is typed only once} */
+/*
+  What opens the kingdom: a PIN, or a password for those who want more. enter: opens it. create: the first one, or a new one after "Forgot?". change: from Settings.
+  first: at the first start, {save: the numbers to begin with, once: a PIN for the sample entries is typed only once, back: false when there is no way back}
+*/
 function pinPad(mode, first = null) {
-  if (pad) pad.close(); const local = Store.kind !== "cloud";
-  const SAY = {
-    enter: [["Enter your PIN", "Your kingdom is locked."]],
-    create: first && first.once ? [["Choose any 4 digits", "They are the PIN of your kingdom."]] : [["Choose a PIN", "4 digits. You type it each time you open the app."], ["Type it once more", "Just to be sure."]],
-    change: [["Your PIN now", "Type the old one first."], ["New PIN", "4 digits."], ["New PIN once more", "Just to be sure."]]
+  if (pad) pad.close();
+  const local = Store.kind !== "cloud", over = mode === "change", once = !!(first && first.once), ov = document.createElement("div");
+  let step = 0, pin = "", got = [], busy = false, word = false /* the new one is a password */, drawn = "";
+  const old = () => mode === "enter" || (over && !step), wordy = () => (old() ? KIND === "word" : word), long = () => (old() ? +KIND || 6 : OLD ? 4 : 6), steps = () => (mode === "enter" || (mode === "create" && once) ? 1 : over ? 3 : 2), again = () => step > (over ? 1 : 0);
+  const title = () => {
+    if (mode === "enter") return [wordy() ? "Enter your password" : "Enter your PIN", "Your kingdom is locked."];
+    if (old()) return [wordy() ? "Your password now" : "Your PIN now", "Type the old one first."];
+    if (again()) return [over ? (word ? "New password once more" : "New PIN once more") : "Type it once more", "Just to be sure."];
+    return word ? [over ? "New password" : "Choose a password", "8 characters or more. The longer, the safer."] : [once ? `Choose any ${long()} digits` : over ? "New PIN" : "Choose a PIN", once ? "They are the PIN of your kingdom." : `${long()} digits. You type it each time you open the app.`];
   };
-  const ov = document.createElement("div");
-  let step = 0, pin = "", got = [], busy = false;
-  ov.className = `ov lockov${mode === "change" ? " change" : ""}`;
-  ov.innerHTML = `<div class="sheet lock" role="dialog" aria-modal="true" aria-label="PIN" tabindex="-1"><div class="castle" aria-hidden="true">🏰</div><h2></h2><p class="note" style="min-height:18px;margin:6px 0 0"></p>
-    <div class="dots" role="img">${"<i></i>".repeat(4)}</div><div class="err" role="alert"></div>
-    <div class="pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button type="button" data-k="${n}">${n}</button>`).join("")}<button type="button" class="txt" data-k="${mode === "change" ? "cancel" : local && first && first.back !== false ? "start" : "help"}">${mode === "change" ? "Cancel" : local && first && first.back !== false ? "Back" : "Forgot?"}</button><button type="button" data-k="0">0</button><button type="button" data-k="back" aria-label="Delete the last digit">⌫</button></div></div>`;
+  const away = () => (over ? ["cancel", "Cancel"] : mode === "create" && local && first && first.back !== false ? ["start", "Back"] : ["help", "Forgot?"]);
+  const PAD = () => `<div class="dots" role="img"></div><div class="err" role="alert"></div>
+    <div class="pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button type="button" data-k="${n}">${n}</button>`).join("")}<button type="button" class="txt" data-k="${away()[0]}">${away()[1]}</button><button type="button" data-k="0">0</button><button type="button" data-k="back" aria-label="Delete the last digit">⌫</button></div><button type="button" class="link" data-k="word">Use a password instead</button>`;
+  const WORD = () => `<form novalidate><input name="username" autocomplete="username" value="My Finance Kingdom" aria-label="Name" tabindex="-1" hidden><label class="f wide">Password<input data-f="word" type="password" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="72"></label><div class="err" role="alert"></div><button type="submit" class="btn gold"></button></form><button type="button" class="link" data-k="${away()[0]}">${away()[1]}</button><button type="button" class="link" data-k="digits">Use ${long()} digits instead</button>`;
+  ov.className = `ov lockov${over ? " change" : ""}`;
+  ov.innerHTML = `<div class="sheet lock" role="dialog" aria-modal="true" aria-label="PIN" tabindex="-1"><div class="castle" aria-hidden="true">🏰</div><h2></h2><p class="note" style="min-height:18px;margin:6px 0 0"></p><div class="keys"></div></div>`;
+  const lamps = n => { if (!over) landLamps(n); }; /* four lamps at the gate, the last one with the last digit */
   const draw = (msg, note) => {
-    $("h2", ov).textContent = SAY[mode][step][0];
-    $(".note", ov).textContent = note || SAY[mode][step][1];
-    $(".err", ov).textContent = msg || "";
-    $$(".dots i", ov).forEach((d, i) => d.classList.toggle("on", i < pin.length));
-    $(".dots", ov).setAttribute("aria-label", `${pin.length} of 4 digits`);
-    $(".dots", ov).classList.toggle("wait", busy); $(".pad", ov).classList.toggle("wait", busy);
-    if (mode !== "change") landLamps(pin.length);
-    const help = $('[data-k="help"]', ov); if (help) help.style.visibility = mode === "create" ? "hidden" : "";
+    const w = wordy(), n = long(), look = w ? "word" : "pad", choosing = !old() && !again(); if (drawn !== look) { drawn = look; $(".keys", ov).innerHTML = w ? WORD() : PAD(); $(".sheet", ov).classList.toggle("words", w); }
+    $("h2", ov).textContent = title()[0]; $(".note", ov).textContent = note || title()[1]; $(".err", ov).textContent = msg || "";
+    if (w) {
+      const i = $('[data-f="word"]', ov), b = $(".gold", ov); if (!pin) i.value = ""; i.autocomplete = old() ? "current-password" : "new-password"; i.disabled = b.disabled = busy; b.textContent = busy ? "One moment…" : mode === "enter" ? "Open" : step === steps() - 1 ? "Save" : "Next"; lamps(Math.min(4, Math.floor(i.value.length / 2)));
+    } else {
+      const d = $(".dots", ov); if (d.children.length !== n) d.innerHTML = "<i></i>".repeat(n); $$("i", d).forEach((x, i) => x.classList.toggle("on", i < pin.length));
+      d.setAttribute("aria-label", `${pin.length} of ${n} digits`); d.classList.toggle("wait", busy); $(".pad", ov).classList.toggle("wait", busy); lamps(Math.floor(pin.length * 4 / n));
+    }
+    const help = $('[data-k="help"]', ov), swap = $('[data-k="word"], [data-k="digits"]', ov); if (help) help.style.visibility = mode === "create" ? "hidden" : ""; swap.hidden = !choosing || OLD;
   };
-  const fail = msg => { pin = ""; busy = false; draw(msg); const s = $(".sheet", ov); s.classList.remove("shake"); void s.offsetWidth; s.classList.add("shake"); };
+  const typeHere = () => { const i = $('[data-f="word"]', ov); if (i && !busy) i.focus({ preventScroll: true }); };
+  const fail = msg => { pin = ""; busy = false; draw(msg); const s = $(".sheet", ov); s.classList.remove("shake"); void s.offsetWidth; s.classList.add("shake"); if (wordy()) typeHere(); };
   const full = async () => {
-    const last = step === SAY[mode].length - 1;
-    if (mode !== "enter" && last && step && pin !== got[step - 1]) { step -= 1; got.length = step; return fail("Those two were different. Try again."); }
+    const last = step === steps() - 1;
+    if (last && step && pin !== got[step - 1]) { step -= 1; got.length = step; return fail("Those two were different. Try again."); }
+    if (!old() && !again() && !OLD && !Kingdom.pinKind(pin)) return fail(word && pin.length < 8 ? "A password needs at least 8 characters." : "That one is easy to guess. Choose another.");
     got[step] = pin;
-    if (!last) { step += 1; pin = ""; return draw(); }
+    if (!last) { step += 1; pin = ""; draw(); if (wordy()) typeHere(); return; }
     busy = true; draw("", mode === "enter" ? "Opening your kingdom…" : mode === "create" ? "Setting up your kingdom…" : "Saving…");
     try {
-      const r = mode === "change" ? await call("changePin", got[0], got[1]) : await call(mode === "create" ? "createPin" : "unlock", pin);
+      if (mode === "enter" && asked) { await asked.catch(() => {}); if (pad !== me) return; if (!wordy() && pin.length < long()) { busy = false; return draw(); } } /* the store may still be telling how long the PIN is */
+      const r = over ? await call("changePin", got[0], got[1]) : await call(mode === "create" ? "createPin" : "unlock", pin);
       if (pad !== me) return;
-      if (r.ok && mode === "change") { me.close(); return toast("PIN changed"); }
+      if (r.ok && mode !== "enter" && !OLD) { me.again = null; kindIs(word ? "word" : "6"); }
+      if (r.ok && over) { me.close(); if (S.st) drawAdvice(); return toast(word ? "Password changed" : "PIN changed"); }
       if (r.ok && first && first.save) { try { r.state = await call("bring", first.save); } catch (e) { toast(say(e)); } if (pad !== me) return; }
       if (r.ok) return opened(r);
-      const msg = r.wait ? `Too many wrong tries. Wait ${plural(r.wait, "minute")}.` : r.left ? `Wrong PIN. ${r.left} ${r.left === 1 ? "try" : "tries"} left.` : r.exists ? "You already have a PIN. Enter it." : r.create ? "" : "That did not work. Try again.";
+      const msg = r.wait ? tooMany(r.wait) : r.left ? `Wrong ${old() && KIND === "word" || (over && KIND === "word") ? "password" : "PIN"}. ${r.left} ${r.left === 1 ? "try" : "tries"} left.` : r.weak ? "That one is easy to guess. Choose another." : r.exists ? "You already have a PIN. Enter it." : r.create ? "" : "That did not work. Try again.";
       if (r.exists) mode = "enter"; if (r.create) mode = "create";
-      step = 0; got = [];
+      step = 0; got = []; drawn = "";
       if (r.create) { pin = ""; busy = false; draw(); } else fail(msg);
     } catch (e) { if (pad === me) { step = 0; got = []; fail(say(e)); } }
   };
   const press = k => {
     if (busy) return;
     if (k === "cancel") return me.close();
-    if (k === "help") return local ? forgotCard() : loginCard("forgot");
+    if (k === "help") return forgotCard();
     if (k === "start") return startCard();
+    if (k === "word" || k === "digits") { word = k === "word"; step = got.length = over ? 1 : 0; pin = ""; draw(); return word ? typeHere() : $(".sheet", ov).focus({ preventScroll: true }); }
     if (k === "back") { pin = pin.slice(0, -1); return draw(); }
-    if (pin.length < 4) { pin += k; draw(); if (pin.length === 4) { busy = true; setTimeout(() => { busy = false; full(); }, 130); } }
+    if (pin.length < long()) { pin += k; draw(); if (pin.length === long()) { busy = true; setTimeout(() => { busy = false; if (pin.length === long()) full(); }, 130); } }
   };
-  const keyed = e => { if (/^\d$/.test(e.key)) press(e.key); else if (e.key === "Backspace") press("back"); else if (e.key === "Escape" && mode === "change") press("cancel"); };
-  const me = pad = { close() { document.removeEventListener("keydown", keyed); ov.remove(); if (pad === me) pad = null; hold(); } };
+  const keyed = e => { if (e.key === "Escape" && over) return press("cancel"); if (wordy()) return; if (/^\d$/.test(e.key)) press(e.key); else if (e.key === "Backspace") press("back"); };
+  const me = pad = { again: () => { if (!busy && old()) pin = wordy() ? "" : pin.slice(0, long()); draw(); }, close() { document.removeEventListener("keydown", keyed); ov.remove(); if (pad === me) pad = null; hold(); } };
   ov.addEventListener("click", e => { const b = e.target.closest("[data-k]"); if (b) press(b.dataset.k); });
+  ov.addEventListener("input", e => { if (e.target.dataset.f === "word") { pin = e.target.value.normalize("NFKC"); lamps(Math.min(4, Math.floor(pin.length / 2))); } });
+  ov.addEventListener("submit", e => { e.preventDefault(); if (busy || !wordy()) return; pin = $('[data-f="word"]', ov).value.normalize("NFKC"); if (pin) full(); else draw("Type your password first."); });
   document.addEventListener("keydown", keyed);
-  document.body.appendChild(ov); hold(); if (mode !== "change") landGate(); draw();
-  $(".sheet", ov).focus({ preventScroll: true });
+  document.body.appendChild(ov); hold(); if (!over) landGate(); draw();
+  if (wordy() && !matchMedia("(pointer: coarse)").matches) typeHere(); else $(".sheet", ov).focus({ preventScroll: true });
 }
 function opened(r) {
-  S.locked = false; S.usedAt = Date.now(); S.hiddenAt = 0;
+  S.locked = false; S.usedAt = Date.now(); S.hiddenAt = 0; free = false;
   document.body.classList.remove("locked");
   if (pad) pad.close();
-  take(r.state); landEnter(); render();
+  take(r.state); sheets.forEach(x => document.body.appendChild(x.el)); hold(); landEnter(); render();
   Store.listen(heard);
 }
-/* Locking covers an open form instead of closing it, so nothing you typed is lost. */
+/* While the app is locked, nothing of the numbers is in the page. Open forms are put aside as they are, so nothing you typed is lost. */
+function wipe() { sheets.forEach(x => x.el.remove()); $("#app").innerHTML = ""; S.st = S.cfg = null; S.months = {}; S.drawn = ""; }
 function lockUp() {
   if (S.locked) return;
   S.locked = true; Store.lock(); NET.run += 1; NET.state = "ok";
   document.body.classList.add("locked");
-  partyOver(); landClear();
-  pinPad("enter");
+  partyOver(); landClear(); wipe();
+  pinPad("enter"); askDoor(); /* another device may have changed it */
 }
 
 /* =====================================================================
@@ -1936,7 +1981,7 @@ async function press(b, f) {
 const ACT = {
   month(k) { if (!S.months[k]) return; S.sel = k; UI.filter = "all"; UI.cat = ""; UI.all = UI.kinds = false; render(); },
   way: w => (w === "sample" ? sampleSheet() : sourceSheet(w)), reset: resetSheet, reread, rescue: codeSheet, async backup() { try { if (await saveBackup()) toast("Backup saved"); } catch (e) { toast(say(e)); } },
-  start: openMonth, edit: openMonth, add: () => entrySheet(null), settings, muse, refresh,
+  start: openMonth, edit: openMonth, add: () => entrySheet(null), settings, muse, refresh, pin: () => pinPad("change"),
   asset: assetSheet, prices: priceSheet, chest: chestSheet, report: reportSheet, year: yearSheet, find: findSheet, reminders,
   pieces() { UI.pieces = true; render(); },
   entry(id) { const e = entriesOf(S.sel).find(x => x.id === id); if (e) entrySheet(e); },
@@ -2011,6 +2056,6 @@ Store.signedIn().then(yes => {
   if (!yes) return Store.kind === "cloud" ? loginCard("login") : startCard();
   pinPad("enter"); const first = pad;
   /* signed in, but the app was closed before a PIN was chosen */
-  Store.door().then(d => { if (!d.pin && pad === first) pinPad("create"); }, e => { if (/SIGNED_OUT/.test(e.message) && pad === first) signedOut(); });
+  askDoor().then(d => { if (!d.pin && pad === first) pinPad("create"); }, e => { if (/SIGNED_OUT/.test(e.message) && pad === first) signedOut(); });
 }, e => (Store.kind === "cloud" ? loginCard("login") : startCard(say(e))));
 })();

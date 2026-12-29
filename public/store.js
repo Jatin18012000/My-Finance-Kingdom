@@ -13,7 +13,7 @@ const sb = window.supabase.createClient(url, key, { auth: { storageKey: "bk-logi
 
 const wrong = e => {
   const m = String((e && e.message) || e || ""), code = String((e && e.code) || "");
-  if (/LOCKED|SIGNED_OUT/.test(m)) return new Error(m);
+  if (/LOCKED|SIGNED_OUT|TOO_MANY/.test(m)) return new Error(m);
   if (code === "PGRST202") return new Error("NO_DATABASE"); /* setup.sql has not run yet */
   if (code === "42501" || /^PGRST30/.test(code) || /JWT|refresh token|session/i.test(m)) return new Error("SIGNED_OUT"); /* the login is gone, so Supabase sees a visitor */
   if (/abort/i.test(m)) return new Error("timed out");
@@ -73,8 +73,11 @@ function hush() { if (line) sb.removeChannel(line); line = null; wasOn = false; 
 /* Is there something newer than what is on the screen? The signal of a save of this page can arrive before its answer. */
 const behind = () => !!raw && newest > raw.pulse;
 
+/* "Forgot?": the setup code from your own project opens the way to a new PIN. */
+const useCode = code => rpc("kingdom_use_code", { code });
+
 window.Store = {
-  kind: "cloud", ask: (name, args) => ASK[name](...args), signedIn, signIn, claim, signOut, lock, listen, behind, door: () => rpc("kingdom_door"),
+  kind: "cloud", useCode, ask: (name, args) => ASK[name](...args), signedIn, signIn, claim, signOut, lock, listen, behind, door: () => rpc("kingdom_door"),
   raw: () => raw, backup: () => Kingdom.backup(raw), museText: () => Kingdom.museText(Kingdom.state(raw)),
   onSignedOut: f => sb.auth.onAuthStateChange(e => { if (e === "SIGNED_OUT") f(); })
 };

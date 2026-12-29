@@ -14,15 +14,20 @@ const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
 /** One person with a login. now: the time on their devices. account false: the very first day, nothing exists yet. */
 async function cloud({ now = '2026-12-21 20:00', account = true } = {}) {
   const d = await db(), email = `person-${crypto.randomUUID().slice(0, 8)}@example.com`, tokens = new Map(), sockets = new Set();
-  const g = { d, email, password: 'an invented password', user: null, code: 'ABCD-EFGH-JKMN', clock: { ms: new Date(now.replace(' ', 'T') + ':00+05:30').getTime() }, me: null };
+  const g = { d, email, password: 'an invented password', user: null, code: 'ABCD-EFGH-JKMN', pass: false, clock: { ms: new Date(now.replace(' ', 'T') + ':00+05:30').getTime() }, me: null };
   if (account) g.user = (await d.sql('insert into auth.users (email) values ($1) returning id', [email]))[0].id;
   g.tick = async minutes => { g.clock.ms += minutes * 60000; if (g.user) for (const [t, c] of [['pins', 'until'], ['doors', 'until']]) await d.sql(`update kingdom_private.${t} set ${c} = ${c} - make_interval(mins => $1) where owner = $2`, [minutes, g.user]); };
   const saved = async () => { const [p] = await d.sql('select owner, n from public.kingdom_pulse where owner = $1', [g.user]); for (const s of sockets) s(p); };
-  const rpc = async (c, name, args) => { const r = await d.rpc('authenticated', c, name, args); if (name === 'kingdom_save') await saved(); return r; };
+  /* All tests share one database, but a setup code belongs to one person. So the code itself is played here, and what it allows is given to the real database just before a new PIN. */
+  const rpc = async (c, name, args) => {
+    if (name === 'kingdom_use_code') { if (same(args.code)) { g.code = 'USED-USED-USED'; g.pass = true; } return { ok: g.pass }; }
+    const r = await d.rpc('authenticated', c, name, args, name === 'kingdom_create_pin' && g.pass ? 'select kingdom_private.give_pass()' : ''); if (name === 'kingdom_save') await saved(); if (name === 'kingdom_create_pin' && r.ok) g.pass = false;
+    return name === 'kingdom_door' && g.pass ? { ...r, may: true } : r;
+  }, same = code => String(code).replace(/[^A-Za-z0-9]/g, '').toUpperCase() === g.code.replace(/-/g, '');
 
   /* ---------- a second device of the same person ---------- */
   let raw = null;
-  g.open = async (pin = '2468') => {
+  g.open = async (pin = '482193') => {
     if (!g.me) g.me = login(g.user, 1);
     const r = await rpc(g.me, 'kingdom_unlock', { pin }); if (r.create) await rpc(g.me, 'kingdom_create_pin', { pin }); else if (!r.ok) throw new Error('second device: ' + JSON.stringify(r));
     raw = await rpc(g.me, 'kingdom_load'); return { state: Kingdom.state(raw, g.clock.ms), raw };
@@ -37,14 +42,14 @@ async function cloud({ now = '2026-12-21 20:00', account = true } = {}) {
     tokens.set(access_token, claims); tokens.set(refresh_token, claims);
     return { access_token, refresh_token, token_type: 'bearer', expires_in: 3600, expires_at: at + 3600, user: { id: g.user, email: g.email, aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' } };
   };
-  g.session = session; g.end = () => tokens.clear(); /* every login ends, as if the password was changed */
+  g.session = session; g.end = async () => { tokens.clear(); await d.sql('delete from auth.sessions where user_id = $1', [g.user]); g.me = null; }; /* every login ends, as if the password was changed */
   const admin = async (url, { method, body }) => { /* what api/claim.js reaches with the secret key */
     const p = JSON.parse(body || '{}'), say = (status, v) => ({ ok: status < 300, text: async () => JSON.stringify(v) });
-    if (url.endsWith('/kingdom_check_code')) return say(200, p.code.replace(/[^A-Za-z0-9]/g, '').toUpperCase() === g.code.replace(/-/g, ''));
+    if (url.endsWith('/kingdom_check_code')) return say(200, same(p.code));
     if (url.endsWith('/kingdom_owner')) return say(200, g.user ? { id: g.user, email: g.email } : null);
-    if (url.endsWith('/kingdom_used_code')) { g.code = 'USED-USED-USED'; return say(204, null); }
+    if (url.endsWith('/kingdom_used_code')) { g.code = 'USED-USED-USED'; await g.end(); g.pass = true; return say(204, null); }
     if (/password/.test(p.password)) { if (/^password/.test(p.password)) return say(422, { msg: 'Password is known to be weak and easy to guess', error_code: 'weak_password' }); }
-    if (method === 'PUT') { g.password = p.password; tokens.clear(); return say(200, {}); }
+    if (method === 'PUT') { g.password = p.password; return say(200, {}); }
     g.user = (await d.sql('insert into auth.users (email) values ($1) returning id', [p.email]))[0].id; g.email = p.email; g.password = p.password; g.code = 'USED-USED-USED'; return say(200, {});
   };
   g.answer = async ({ path, query, method, headers, body }) => {
@@ -53,7 +58,7 @@ async function cloud({ now = '2026-12-21 20:00', account = true } = {}) {
       if (query.get('grant_type') === 'refresh_token') { const c = tokens.get(p.refresh_token); return c ? [200, session(c)] : [400, { code: 400, error_code: 'refresh_token_not_found', msg: 'Invalid Refresh Token: Refresh Token Not Found' }]; }
       return p.email === g.email && p.password === g.password ? [200, session()] : [400, { code: 400, error_code: 'invalid_credentials', msg: 'Invalid login credentials' }];
     }
-    if (path === '/auth/v1/logout') { for (const [k, c] of tokens) if (c === claims) tokens.delete(k); return [204, null]; }
+    if (path === '/auth/v1/logout') { if (claims) await d.end(claims); for (const [k, c] of tokens) if (c === claims) tokens.delete(k); return [204, null]; }
     if (path === '/api/claim') { const r = await claim(p, { url: 'https://test.supabase.co', secret: 'sb_secret_test', ask: admin }); return [r.status, r.body]; }
     if (path.startsWith('/rest/v1/rpc/')) {
       if (!claims) return [401, { code: '42501', message: 'permission denied for function ' + path.split('/').pop() }];

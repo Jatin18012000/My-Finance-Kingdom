@@ -89,13 +89,25 @@ function calc_(items, th) {
 
 const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const round2 = n => Math.round(n * 100) / 100;
-const clean = (s, max = 60) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, max);
+const clean = (s, max = 60) => String(s == null ? '' : s).replace(/[\s\u0000-\u001f\u007f-\u009f]+/g, ' ').trim().slice(0, max);
+/* What comes out of a backup or a file can be anything. Only whole things and plain words get through, so nothing in it can stop the app. */
+const boxOf = x => (x && typeof x === 'object' && !Array.isArray(x) ? x : {}), listOf = x => (Array.isArray(x) ? x.filter(v => v && typeof v === 'object' && !Array.isArray(v)) : []), wordOf = (v, max = 60) => (typeof v === 'string' || typeof v === 'number' ? clean(v, max) : '');
 const parts = ms => Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: ZONE, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(ms)).map(x => [x.type, x.value]));
 function today(ms = Date.now()) { const p = parts(ms); return `${p.year}-${p.month}-${p.day}`; }
 function stamp_(ms) { const p = parts(ms); return `${+p.day} ${MONTHS[+p.month - 1]} ${p.year}, ${p.hour}:${p.minute}`; }
 function addDays(iso, n) { const p = iso.split('-').map(Number); return new Date(Date.UTC(p[0], p[1] - 1, p[2] + n)).toISOString().slice(0, 10); }
-const isDay = d => /^\d{4}-\d{2}-\d{2}$/.test(d) && addDays(d, 0) === d;
-const isMonth = k => /^20\d{2}-(0[1-9]|1[0-2])$/.test(k);
+/* What opens the kingdom: '6' for six digits, 'word' for a password with 8 characters or more, '' for one that is too short or easy to guess.
+   kingdom_private.kind_of() in supabase/setup.sql says the same. */
+const ROWS = ['01234567890123456789', '98765432109876543210', 'abcdefghijklmnopqrstuvwxyz', 'qwertyuiop', 'asdfghjkl'];
+function pinKind(pin) {
+  const s = typeof pin === 'string' ? pin : '', low = s.toLowerCase(); if (!s || ROWS.some(r => r.includes(low))) return '';
+  if (/^\d{6}$/.test(s)) return /^(.)\1+$|^(..)\2\2$|^(...)\3$/.test(s) ? '' : '6';
+  return s.length >= 8 && encodeURIComponent(s.replace(/[\ud800-\udfff]/g, 'xx')).replace(/%../g, 'x').length <= 72 && new Set(low).size >= 5 && !/^(password|passwort|qwerty|iloveyou|welcome)[\d!.@]*$/.test(low) ? 'word' : '';
+}
+/* After five wrong tries 5 minutes of rest, after the sixth half an hour, then 2 hours each time. */
+const restAfter = bad => (bad < 5 ? 0 : bad === 5 ? 5 : bad === 6 ? 30 : 120);
+const isDay = d => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && addDays(d, 0) === d;
+const isMonth = k => typeof k === 'string' && /^20\d{2}-(0[1-9]|1[0-2])$/.test(k);
 const dayOf = v => { const n = Math.round(num_(v)); return n >= 1 && n <= 31 ? n : null; };
 function monthNo_(k) { const p = k.split('-').map(Number); return p[0] * 12 + p[1] - 1; }
 function monthName_(k) { return MONTHS[Number(k.slice(5)) - 1] + ' ' + k.slice(0, 4); }
@@ -103,17 +115,17 @@ function monthName_(k) { return MONTHS[Number(k.slice(5)) - 1] + ' ' + k.slice(0
 /* ===== the saved data as the screen needs it ===== */
 
 function config(data) {
-  const v = Object.assign({}, START), given = data.values || {};
+  const v = Object.assign({}, START), given = boxOf(data.values), prices = boxOf(data.prices), worth = boxOf(data.worth);
   Object.keys(START).forEach(k => { if (has(given, k)) v[k] = num_(given[k]); });
   return {
     dailyLimit: v.dailyLimit, vaultTarget: v.vaultTarget, thresholds: [v.star1, v.star2, v.star3],
     goals: { emergencySaved: v.emergencySaved, emergencyTarget: v.emergencyTarget, investTarget: v.investTarget, investBefore: v.investBefore },
-    emis: (data.emis || []).filter(e => e && e.name && isMonth(e.end)).map(e => ({ id: e.name, name: e.name, label: e.name, amt: num_(e.amt), start: isMonth(e.start) ? e.start : e.end, end: e.end, dueDay: dayOf(e.dueDay), total: num_(e.total) || null, icon: e.icon || '💳', by: e.by || '' })),
-    cards: (data.cards || []).filter(c => c && c.n).map(c => ({ n: c.n, dueDay: dayOf(c.dueDay) })),
-    allies: (data.allies || []).filter(a => a && a.name).map(a => ({ name: a.name, amt: num_(a.amt), dir: a.dir === 'out' ? 'out' : 'in', note: a.note || '', since: isMonth(a.since) ? a.since : '' })),
-    limits: (data.limits || []).filter(l => l && l.c && num_(l.a) > 0).map(l => ({ c: l.c, a: num_(l.a) })),
-    chests: (data.chests || []).filter(c => c && c.name && num_(c.target) > 0).map(c => ({ id: c.id, name: c.name, icon: c.icon || '🎁', target: num_(c.target), saved: num_(c.saved), by: isMonth(c.by) ? c.by : '' })),
-    assets: (data.assets || []).filter(a => a && ASSETS[a.kind]), prices: Object.assign({ gold: 0, silver: 0, on: '' }, data.prices), worth: data.worth || {},
+    emis: listOf(data.emis).map(e => ({ ...e, name: wordOf(e.name) })).filter(e => e.name && isMonth(e.end)).map(e => ({ id: e.name, name: e.name, label: e.name, amt: num_(e.amt), start: isMonth(e.start) ? e.start : e.end, end: e.end, dueDay: dayOf(e.dueDay), total: num_(e.total) || null, icon: wordOf(e.icon, 16) || '💳', by: wordOf(e.by) })),
+    cards: listOf(data.cards).map(c => ({ n: wordOf(c.n), dueDay: dayOf(c.dueDay) })).filter(c => c.n),
+    allies: listOf(data.allies).map(a => ({ name: wordOf(a.name), amt: num_(a.amt), dir: a.dir === 'out' ? 'out' : 'in', note: wordOf(a.note, 80), since: isMonth(a.since) ? a.since : '' })).filter(a => a.name),
+    limits: listOf(data.limits).map(l => ({ c: wordOf(l.c, 30), a: num_(l.a) })).filter(l => l.c && l.a > 0),
+    chests: listOf(data.chests).map(c => ({ id: wordOf(c.id, 40), name: wordOf(c.name), icon: wordOf(c.icon, 16) || '🎁', target: num_(c.target), saved: num_(c.saved), by: isMonth(c.by) ? c.by : '' })).filter(c => c.name && c.target > 0),
+    assets: listOf(data.assets).map(asset).filter(Boolean), prices: { gold: num_(prices.gold), silver: num_(prices.silver), on: isDay(prices.on || '') ? prices.on : '' }, worth: Object.fromEntries(Object.keys(worth).filter(k => isMonth(k) && typeof worth[k] === 'number' && isFinite(worth[k])).map(k => [k, worth[k]])),
     sample: !!data.sample, sheet: data.sheet && data.sheet.kind ? data.sheet : null /* the sample entries, and the sheet the numbers came from */
   };
 }
@@ -121,11 +133,11 @@ const emiOf = (cfg, name) => (cfg.emis.find(x => sameName_(x.name, name)) || {})
 
 /* raw: what the database holds, {made, settings, months: {key: lines}, entries}. now: the time on this device. */
 function state(raw, now = Date.now()) {
-  const cfg = config(raw.settings || {}), cats = CATS.slice(), by = {}, months = {}, hints = {}, saved = raw.months || {};
-  (raw.entries || []).forEach(r => {
-    const e = { id: r.id, d: r.d, n: r.n || NO_NAME_[r.t], a: round2(num_(r.a)), t: r.t }, emi = r.t === 'emi' && emiOf(cfg, e.n);
+  const cfg = config(boxOf(raw.settings)), cats = CATS.slice(), by = {}, months = {}, hints = {}, saved = boxOf(raw.months);
+  listOf(raw.entries).filter(r => isDay(r.d) && TYPES.includes(r.t)).forEach(r => {
+    const e = { id: r.id, d: r.d, n: wordOf(r.n) || NO_NAME_[r.t], a: round2(num_(r.a)), t: r.t }, emi = r.t === 'emi' && emiOf(cfg, e.n);
     if (r.t === 'daily') { /* "food" and "Food" are one kind */
-      const c = r.c || 'Other';
+      const c = wordOf(r.c, 30) || 'Other';
       e.c = cats.find(x => sameName_(x, c)) || c;
       if (!cats.includes(e.c)) cats.splice(-1, 0, e.c);
     }
@@ -135,10 +147,10 @@ function state(raw, now = Date.now()) {
     if (VIA.includes(r.via)) e.via = r.via;
     (by[r.d.slice(0, 7)] = by[r.d.slice(0, 7)] || []).push(e);
   });
-  [...new Set([...Object.keys(saved), ...Object.keys(by)])].sort().forEach(k => {
-    const lines = (saved[k] || []).map(l => {
-      const i = { n: l.n || '(no name)', a: Math.round(num_(l.a)), t: TYPES.includes(l.t) ? l.t : 'daily' };
-      if (i.t === 'emi') { i.label = l.e || i.n; const e = emiOf(cfg, i.label); if (e) i.e = e; }
+  [...new Set([...Object.keys(saved), ...Object.keys(by)])].filter(isMonth).sort().forEach(k => {
+    const lines = listOf(saved[k]).map(l => {
+      const i = { n: wordOf(l.n) || '(no name)', a: Math.round(num_(l.a)), t: TYPES.includes(l.t) ? l.t : 'daily' };
+      if (i.t === 'emi') { i.label = wordOf(l.e) || i.n; const e = emiOf(cfg, i.label); if (e) i.e = e; }
       if (i.t === 'card' && l.unpaid) i.unpaid = true;
       return i;
     });
@@ -239,7 +251,7 @@ const SPENT = ['daily', 'oneoff', 'bill', 'emi', 'card'];
 /* Three quests every week, chosen by the week itself, so all your devices show the same ones. */
 function weekQuests(st, monday) {
   const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i)), over = days[6] < st.today, all = Object.values(st.entries).flat(), of = m => all.filter(e => e.d >= m && e.d <= addDays(m, 6));
-  const mine = of(monday), before = of(addDays(monday, -7)).filter(e => e.t === 'daily'), daily = mine.filter(e => e.t === 'daily'), sum = l => sum_(l, e => e.a), by = {}; before.forEach(e => { by[e.c] = (by[e.c] || 0) + e.a; });
+  const mine = of(monday), before = of(addDays(monday, -7)).filter(e => e.t === 'daily'), daily = mine.filter(e => e.t === 'daily'), sum = l => sum_(l, e => e.a), by = Object.create(null); before.forEach(e => { by[e.c] = (by[e.c] || 0) + e.a; });
   const top = Object.keys(by).sort((a, b) => by[b] - by[a])[0], logged = new Set(mine.map(e => e.d)).size, done = days.filter(d => d < st.today), k = monday.slice(0, 7), dim = new Date(+k.slice(0, 4), +k.slice(5), 0).getDate(), pace = Math.round(st.cfg.dailyLimit * 7 / dim / 50) * 50;
   const quiet = done.filter(d => !mine.some(e => e.d === d && SPENT.includes(e.t))).length, big = Math.max(0, ...daily.map(e => e.a)), active = mine.length > 0, topNow = sum(daily.filter(e => sameName_(e.c, top || '')));
   const pool = [
@@ -275,7 +287,7 @@ function dueDays(st, ahead = 6) {
 }
 /* Every due day as an event that repeats each month, with a reminder at 9 in the morning the day before. It names no amounts. */
 function calendarFile(st) {
-  const esc = s => s.replace(/([\\;,])/g, '\\$1').replace(/\n/g, ' '), list = [...st.cfg.emis.filter(e => e.dueDay && e.end >= st.today.slice(0, 7)).map(e => ({ n: e.name, d: e.dueDay, from: e.start, end: e.end })), ...st.cfg.cards.filter(c => c.dueDay).map(c => ({ n: c.n + ' bill', d: c.dueDay }))];
+  const esc = s => clean(s, 80).replace(/([\\;,])/g, '\\$1'), list = [...st.cfg.emis.filter(e => e.dueDay && e.end >= st.today.slice(0, 7)).map(e => ({ n: e.name, d: e.dueDay, from: e.start, end: e.end })), ...st.cfg.cards.filter(c => c.dueDay).map(c => ({ n: c.n + ' bill', d: c.dueDay }))];
   if (!list.length) return '';
   const fold = l => l.replace(/(.{60})(?=.)/gu, '$1\r\n '), at = (k, d) => { const dim = new Date(+k.slice(0, 4), +k.slice(5), 0).getDate(); return `${k.replace('-', '')}${String(Math.min(d, dim)).padStart(2, '0')}`; };
   const next = k => { const n = monthNo_(k) + 1; return `${Math.floor(n / 12)}-${String(n % 12 + 1).padStart(2, '0')}`; }, stampNow = st.today.replace(/-/g, '') + 'T000000Z';
@@ -345,7 +357,7 @@ function settingsPatch(raw, p, now = Date.now()) {
   /* What is agreed with a person counts from the month in which it was typed or changed. What was agreed before that is not known. */
   if (p.allies) out.settings.allies = p.allies.map(a => {
     const x = { name: clean(a.name), amt: num_(a.amt), dir: a.dir === 'out' ? 'out' : 'in', note: clean(a.note, 80) };
-    const same = ((raw.settings || {}).allies || []).find(o => sameName_(o.name, a.was || a.name) && num_(o.amt) === x.amt && (o.dir === 'out') === (x.dir === 'out'));
+    const same = listOf((raw.settings || {}).allies).find(o => sameName_(o.name, a.was || a.name) && num_(o.amt) === x.amt && (o.dir === 'out') === (x.dir === 'out'));
     return { ...x, since: !same ? today(now).slice(0, 7) : isMonth(same.since) ? same.since : '' };
   }).filter(a => a.name);
   return out;
@@ -388,7 +400,10 @@ function restorePatch(text) {
   let b = null; try { b = JSON.parse(text); } catch (e) { /* not a backup */ }
   const obj = x => !!x && typeof x === 'object' && !Array.isArray(x); if (obj(b) && obj(b.raw)) b = { app: b.app, version: b.version, ...b.raw }; /* a copy that the server on your own computer made */
   if (!obj(b) || b.app !== 'my-finance-kingdom' || b.version !== 1 || !obj(b.settings) || !obj(b.months) || !Array.isArray(b.entries) || !Object.keys(b.months).every(isMonth) || !Object.values(b.months).every(Array.isArray)) throw new Error('NO_BACKUP');
-  return { clean: true, settings: b.settings, months: b.months, entries: b.entries.map(({ id, d, n, a, t, c, part, top, via, added }) => ({ id, d, n, a, t, c, part, top, via, added })) };
+  const lists = ['emis', 'cards', 'allies', 'limits', 'chests', 'assets'], settings = Object.fromEntries(['values', 'emis', 'cards', 'allies', 'limits', 'chests', 'assets', 'prices', 'worth', 'saved', 'sample', 'sheet'].filter(k => has(b.settings, k)).map(k => [k, lists.includes(k) ? listOf(b.settings[k]) : b.settings[k]]));
+  const p = { clean: true, settings, months: Object.fromEntries(Object.entries(b.months).map(([k, l]) => [k, listOf(l)])), entries: listOf(b.entries).map(({ id, d, n, a, t, c, part, top, via, added }) => ({ id, d, n, a, t, c, part, top, via, added })) };
+  try { museText(state({ settings, months: p.months, entries: p.entries })); } catch (e) { throw new Error('NO_BACKUP'); } /* what the app cannot show, it does not take */
+  return p;
 }
 
 /* ===== the same numbers in words, for Muse ===== */
@@ -429,7 +444,7 @@ function museLines_(s) {
 function museText(s) { return museLines_(s).map(l => (l[1] ? l[0].trim() + ': ' + l[1] : l[0])).join('\n').trim(); }
 function sum_(list, f) { return list.reduce((a, x) => a + (f(x) || 0), 0); }
 
-const Kingdom = { num_, plain_, core_, sameName_, isPf_, NO_NAME_, ADDS_UP_, tally_, calc_, today, addDays, state, monthPatch, entryPatch, settingsPatch, backup, restorePatch, museText,
+const Kingdom = { pinKind, restAfter, num_, plain_, core_, sameName_, isPf_, NO_NAME_, ADDS_UP_, tally_, calc_, today, addDays, state, monthPatch, entryPatch, settingsPatch, backup, restorePatch, museText,
   onCard_, ASSETS, PURITY, VIA, kindsOf, oneLine, game, weekQuests, mondayOf, dueDays, calendarFile, report, search, applied, withWorth, saved, kindFor, rupees_ };
 if (typeof module === 'object' && module.exports) module.exports = Kingdom; else root.Kingdom = Kingdom;
 })(this);

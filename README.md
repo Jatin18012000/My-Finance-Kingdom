@@ -35,7 +35,7 @@ Most budget apps are lists. This one is a place. Your salary, bills, EMIs, SIPs 
 | 📄 **My Google Sheet** | Paste its link. Change something in the sheet later, tap **Refresh my sheet**, done |
 | ✏️ **From zero** | Type everything yourself, little by little |
 
-Then you choose a PIN with 4 digits, and the gate opens. Changed your mind? **Menu**, **Settings**, **Your numbers** has all of these again, and **Reset to zero**.
+Then you choose a PIN with 6 digits, or a password, and the gate opens. Changed your mind? **Menu**, **Settings**, **Your numbers** has all of these again, and **Reset to zero**.
 
 <img src="docs/start.webp" alt="Four iPhone screens: how to share a Google Sheet, what was found in a sheet, the settings for your numbers, and Reset to zero">
 
@@ -45,7 +45,7 @@ All three are free and show the same kingdom. You can change later: a backup fro
 
 | | Good for | Where your numbers are | It takes |
 |---|---|---|---|
-| **1. Just open it** | Most people | On your device, locked with your PIN | Nothing. [Open it](https://my-finance-kingdom.vercel.app) |
+| **1. Just open it** | Most people | On your device, locked with your PIN or password | Nothing. [Open it](https://my-finance-kingdom.vercel.app) |
 | **2. On your own computer** | A laptop at home, and an iPad or a phone in the same Wi-Fi | In a folder on your computer | 5 minutes, [see below](#install-it-on-your-own-computer) |
 | **3. Your own private cloud** | The same numbers on all your devices, everywhere | In your own database | 20 minutes and three free accounts, [step by step](docs/CLOUD.md) |
 
@@ -79,9 +79,10 @@ All pictures show an invented household.
 
 ## Private by design
 
-- **Your numbers stay with you.** On the website they never leave your device, and they are locked with your PIN. There is no tracking, no advertising and no account.
+- **Your numbers stay with you.** On the website they never leave your device, and they are locked with your PIN or password. There is no tracking, no advertising and no account.
 - **It never asks for a bank login, a card number or an OTP.** You type every amount yourself, or bring in a sheet.
 - **One exception, only if you want it:** a Google Sheet is fetched for you by the server of the website, which keeps nothing. If you do not like that, download the sheet as an Excel file and bring that in.
+- **It is attacked on purpose.** With every change, and once a week, more than a thousand attacks run against a copy of the app. [What it promises, and what it cannot](SECURITY.md).
 - **Everything can be read.** The whole program is here. [Who can see what](docs/HELP.md#who-can-see-my-numbers).
 
 Because nobody else has your numbers, nobody else can bring them back. So save a backup from time to time. The app reminds you.
