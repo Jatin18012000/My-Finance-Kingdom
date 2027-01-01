@@ -1,7 +1,7 @@
 /** The first start without any account: sample entries, an Excel file, a Google Sheet, a backup or from zero. The numbers stay on the device. Everything in here is invented. */
 'use strict';
 const { describe, it, after } = require('node:test'), assert = require('node:assert/strict'), fs = require('fs'), path = require('path');
-const { openApp, closeBrowser, ready } = require('./browser.js'), { cloud } = require('./cloud.js'), { shows, toast, healthy, fill, press, until } = require('./steps.js'), Excel = require('../public/excel.js');
+const { PATIENCE, openApp, closeBrowser, ready } = require('./browser.js'), { cloud } = require('./cloud.js'), { shows, toast, healthy, fill, press, until } = require('./steps.js'), Excel = require('../public/excel.js');
 after(closeBrowser);
 const EXAMPLE = path.join(__dirname, '..', 'public', 'sheet', 'example.xlsx'), NOW = '2026-12-21 20:00', LINK = 'https://docs.google.com/spreadsheets/d/1AnInventedSheetForATest_0123456789/edit?usp=sharing';
 /** One person with a new device and no account. */
@@ -78,7 +78,7 @@ describe('later on the same device', () => {
     await begin(t); await t.settings('app'); await press(t, 'pin'); await t.pin('482193'); await shows(t, '.lock h2', 'New PIN'); await t.pin('713905'); await shows(t, '.lock h2', 'New PIN once more'); await t.pin('713905'); await toast(t, 'PIN changed'); await t.page.reload(); for (let i = 4; i > 0; i--) { await t.pin('111119'); await shows(t, '.lock .err', `${i} ${i === 1 ? 'try' : 'tries'} left`); } await t.pin('111119'); await shows(t, '.lock .err', 'Wait 5 minutes'); await t.pin('713905'); await shows(t, '.lock .err', 'Wait 5 minutes'); await t.page.clock.runFor(5 * 60000 + 1000); await t.pin('713905'); await t.inside(); await shows(t, '#secTop', '57.8%');
   });
   alone('two tabs show the same, whichever is faster', async t => {
-    await begin(t); const p = await t.ctx.newPage(); p.setDefaultTimeout(8000); await p.clock.install({ time: new Date('2026-12-21T14:30:00Z') }); await p.route('**/*', t.serve); await p.goto('https://kingdom.example/?view=plain'); const say = (where, words) => p.locator(where, { hasText: words }).first().waitFor();
+    await begin(t); const p = await t.ctx.newPage(); p.setDefaultTimeout(PATIENCE); await p.clock.install({ time: new Date('2026-12-21T14:30:00Z') }); await p.route('**/*', t.serve); await p.goto('https://kingdom.example/?view=plain'); const say = (where, words) => p.locator(where, { hasText: words }).first().waitFor();
     await say('.lock h2', 'Enter your PIN'); for (const d of '482193') await p.locator(`.pad [data-k="${d}"]`).click(); await say('#secTop', '57.8%'); await p.locator('[data-quick]').fill('tea 20'); await p.locator('#quick button').click(); await say('#secPay', 'Tea'); await shows(t, '#secPay', 'Tea');
     await t.$('[data-quick]').fill('cake 70'); await t.$('#quick button').click(); await say('#secPay', 'Cake'); assert.match(await p.locator('#secPay').innerText(), /Tea/); await t.settings('data'); await press(t, 'reset'); await press(t, 'go'); await press(t, 'go'); await say('#secTop', 'Your kingdom is empty'); await p.close();
   });

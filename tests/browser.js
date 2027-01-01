@@ -15,8 +15,8 @@ const SIZES = { phone: 'iPhone 15', small: 'iPhone SE', big: 'iPhone 15 Pro Max'
 /** A window on a MacBook: a mouse and a keyboard, no touch. */
 const WINDOWS = { mac: { width: 1440, height: 790 }, macbig: { width: 1728, height: 1000 }, macsmall: { width: 1000, height: 700 } };
 
-/** As much at once, and as much patience, as this machine can carry: the free one of GitHub has two cores. */
-const CORES = require('os').availableParallelism(), PLACES = CORES >= 4 ? 4 : 2, PATIENCE = CORES >= 4 ? 8000 : 30000;
+/** As much at once, and as much patience, as this machine can carry. The free ones of GitHub are slow, whatever number of cores they say. */
+const SLOW = !!process.env.CI || require('os').availableParallelism() < 4, PLACES = SLOW ? 2 : 4, PATIENCE = SLOW ? 30000 : 8000;
 let browser = null;
 /** a promise, so tests that start together share one */
 const launch = () => (browser = browser || playwright.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }));
