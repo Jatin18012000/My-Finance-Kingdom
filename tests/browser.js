@@ -29,10 +29,11 @@ const launch = () => (browser = browser || playwright.chromium.launch({ args: ['
  *   wait    milliseconds each answer takes
  *   init    extra script that runs before the page, for example to take something away
  *   view    plain: the simple page, world: the living 3D kingdom
+ *   tips    show the advice about protection too: second key, messages, backup file
  *   gone    {'/rules.js': 1}: this file gets lost so many times on the way
  *   alone   true: without a database, the numbers stay on this device (public/device.js)
  */
-async function openApp(g, { size = 'phone', login = true, motion = false, scale, wait = 5, fonts = null, init = '', view = 'plain', alone = false, gone = {} } = {}) {
+async function openApp(g, { size = 'phone', login = true, motion = false, scale, wait = 5, fonts = null, init = '', view = 'plain', tips = false, alone = false, gone = {} } = {}) {
   launch();
   const { defaultBrowserType, ...device } = WINDOWS[size] ? { viewport: WINDOWS[size], deviceScaleFactor: 2 } : playwright.devices[SIZES[size]];
   const ctx = await (await browser).newContext({ ...device, ...(scale ? { deviceScaleFactor: scale } : {}), locale: 'en-IN', timezoneId: 'Asia/Kolkata', reducedMotion: motion ? 'no-preference' : 'reduce' });
@@ -42,7 +43,8 @@ async function openApp(g, { size = 'phone', login = true, motion = false, scale,
   page.on('pageerror', e => t.errors.push(String(e && e.stack || e)));
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|Permissions policy violation/.test(m.text())) t.errors.push('console: ' + m.text()); });
   if (init) await page.addInitScript(init);
-  if (login) await page.addInitScript(v => { try { if (!sessionStorage.getItem('test')) { sessionStorage.setItem('test', '1'); localStorage.setItem('bk-login', v); localStorage.setItem('bk-pin-kind', '6'); } } catch (e) { /* no storage on this device */ } }, JSON.stringify(g.session()));
+  if (!tips && !alone) await page.addInitScript(() => { try { for (const id of ['app2', 'phone', ...Array.from({ length: 36 }, (_, i) => `backup-202${5 + Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, '0')}`)]) localStorage.setItem('bk-hide-' + id, '1'); } catch (e) { /* no storage on this device */ } });
+  if (login) await page.addInitScript(v => { try { if (!sessionStorage.getItem('test')) { sessionStorage.setItem('test', '1'); localStorage.setItem('bk-login', v); localStorage.setItem('bk-pin-kind', '6'); } } catch (e) { /* no storage on this device */ } }, JSON.stringify(await g.session()));
   await page.routeWebSocket(/\/realtime\/v1\/websocket/, ws => g.socket(ws));
   t.serve = async route => {
     const req = route.request(), url = new URL(req.url()), cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };

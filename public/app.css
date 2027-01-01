@@ -1,5 +1,5 @@
 /* My Finance Kingdom: dark emerald glass, thin lines of gold, the lattice of an Indian window. No light version, on purpose.
-   1 colours  2 glass  3 parts  4 charts  5 forms and gate  6 the simple page  7 the living kingdom */
+   1 colours  2 glass  3 parts  4 charts  5 forms and gate  6 the simple page  7 the living kingdom  8 login steps, safety, eye and cover */
 /* the letters lie in fonts/, so the app asks no outside address */
 @font-face{font-family:Cinzel;font-weight:700;font-display:swap;src:url(/fonts/cinzel-700.woff2) format("woff2")}
 @font-face{font-family:Cinzel;font-weight:800;font-display:swap;src:url(/fonts/cinzel-800.woff2) format("woff2")}
@@ -434,7 +434,6 @@ button.stat{color:inherit;font:inherit;cursor:pointer;display:block;width:100%}
 body.held{overflow:hidden}
 body.locked #app,body.locked #bnav,body.locked .ov:not(.lockov),body.locked .celebrate{visibility:hidden}
 .lock .keys>.link{display:block;min-height:44px;margin:4px auto 0}.lock .keys>.link[hidden]{display:none}@media (max-height:640px){.lock .castle{font-size:32px}.lock:not(.login) .err{min-height:22px}}.lock .keys form{display:grid;gap:10px;margin-top:14px;text-align:left}.lock .keys form .err{min-height:20px;margin:0;text-align:center}.lock .keys form .btn{width:100%;justify-content:center}
-.how{text-align:left;font-size:14px;color:var(--muted)}.how summary{min-height:44px;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--gold-300)}.how p{margin:0 0 8px}.how .line{padding:10px 12px;border-radius:12px;background:#0006;font-family:ui-monospace,Menlo,monospace;font-size:13px;color:var(--gold-100);overflow-wrap:anywhere;-webkit-user-select:all;user-select:all}
 .login{display:grid;gap:10px;text-align:center}
 .login .note{margin:0}
 .login .fgrid{grid-template-columns:minmax(0,1fr);text-align:left;margin-top:4px}
@@ -859,3 +858,42 @@ body.world:not(.ready) .lockov::after{content:"";position:fixed;left:50%;top:cal
 .status .sync{margin-top:14px}
 .codebox{margin:6px 0;padding:14px;border:1px dashed var(--line-gold);border-radius:14px;font:700 24px/1.2 Inter,system-ui,sans-serif;letter-spacing:.06em;text-align:center;color:var(--gold-300);user-select:all;-webkit-user-select:all}
 @media (max-height:480px){.start .ways{grid-template-columns:1fr 1fr}.way small{display:none}.way{min-height:46px}}
+
+/* ---------- the steps of a login, the safety page, the eye and the cover ---------- */
+.btn.danger{color:#ffd9d2;border-color:#ff857480;background:linear-gradient(180deg,#ff857433,#ff85741a);box-shadow:none}
+.btn.wide{width:100%;margin:12px 0 10px}
+.bignum{font-family:var(--display);font-weight:800;font-size:66px;line-height:1.1;letter-spacing:.14em;text-indent:.14em;text-align:center;color:var(--gold-300);text-shadow:0 0 34px #f5d78e59}
+.login .waiting{text-align:center}
+.waiting::before{content:"";display:inline-block;width:8px;height:8px;margin-right:9px;border-radius:50%;background:var(--gold-300);animation:blink 1s infinite}
+.login .check{font-size:13.5px;text-align:left}
+.how{font-size:13.5px;line-height:1.45;text-align:left}
+.how summary{display:flex;align-items:center;min-height:44px;cursor:pointer;color:var(--gold-300);font-weight:650;text-decoration:underline;text-decoration-color:#f5d78e66;text-underline-offset:4px;list-style:none}
+.how summary::-webkit-details-marker{display:none}
+.how p{margin:0 0 8px;color:var(--muted)}.how a{color:var(--gold-300)}
+.how .line,.qr code{font-family:ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere;-webkit-user-select:all;user-select:all}
+.how .line{font-size:12.5px;padding:10px 12px;border-radius:12px;background:#00000066;color:var(--text)}
+.who{display:flex;gap:14px;align-items:center;padding:14px 16px;margin-bottom:14px;border-radius:16px;background:var(--well);border:1px solid var(--line-gold)}
+.who>span{font-size:34px;line-height:1}
+.who b{display:block;font-size:17px;color:var(--gold-100)}.who small{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.amt.num2{width:150px;margin:0 auto 8px}.amt.num2 input{text-align:center;letter-spacing:.2em;text-indent:.2em}
+.srow{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:4px 11px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.srow i{display:grid;place-items:center;width:29px;height:29px;border-radius:50%;font-style:normal;font-size:15px;font-weight:800;background:#ffffff14}
+.srow.yes i{background:#1c7a52a6;color:var(--emerald-300)}.srow.no i{background:#f6b04a38;color:var(--warning-500)}
+.srow b{display:block;font-size:14.5px}.srow small{display:block;font-size:13px;line-height:1.4;color:var(--muted);overflow-wrap:anywhere}
+.srow em,.drow em{font-style:normal;font-size:12px;font-weight:650;color:var(--emerald-300)}
+.srow+.note{margin-top:12px}
+.drow{display:grid;grid-template-columns:104px minmax(0,1fr);gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13.5px;line-height:1.4}
+.drow>span,.drow small{font-size:12.5px;color:var(--muted)}.drow small{display:block}.drow.hot div{color:#ffc9a8}
+.steps{margin:0 0 12px;padding-left:20px;font-size:14.5px;line-height:1.6}.steps .btn{margin:4px 2px}
+.qr{display:flex;flex-wrap:wrap;gap:16px;align-items:center;padding:14px;margin-bottom:14px;border-radius:16px;background:var(--well);border:1px solid var(--line)}
+.qr img{border-radius:10px;background:#fff;padding:8px}
+.qr>div{display:grid;gap:8px;justify-items:start;flex:1 1 170px;min-width:0}.qr small{color:var(--muted);font-size:13px}.qr code{font-size:14px;color:var(--gold-100)}
+/* hidden amounts: what stands in a form is hidden too, until you tap into it */
+body.veil .sheet input[inputmode=decimal]:not(:focus){-webkit-text-security:disc}
+#cover{position:fixed;inset:0;z-index:100;display:grid;place-items:center;font-size:64px;background:radial-gradient(900px 600px at 50% 30%,#16543a,#04100b 70%)}
+#cover[hidden]{display:none}
+#eye{position:fixed;top:calc(84px + env(safe-area-inset-top,0px));right:calc(10px + env(safe-area-inset-right,0px));width:44px;height:44px;display:grid;place-items:center;padding:0;border:1px solid var(--line-gold);border-radius:50%;color:var(--gold-100);transition:transform .5s var(--ease),opacity .4s}
+#eye svg{width:23px;height:23px}#eye[aria-pressed=true]{color:var(--gold-300);background:#3a2c10d9}
+body.story #eye,body.film #eye,body.entering #eye{opacity:0;pointer-events:none;transform:translateX(30px)}
+@media (min-width:900px),(max-height:479px) and (orientation:landscape){#eye{top:22px;right:auto;left:calc(28px + min(480px,44vw) + env(safe-area-inset-left,0px))}}
+@media (max-width:360px){.drow{grid-template-columns:84px minmax(0,1fr)}.dots{gap:12px}}

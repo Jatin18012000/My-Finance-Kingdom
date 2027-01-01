@@ -41,13 +41,23 @@ If a value is wrong, the deployment stops and its log says which one. Correct it
 2. Type your email, a new password with 10 characters or more, and the setup code. Let your browser save the password.
 3. Press **Create my login**, then choose a PIN with 6 digits. Do not use the PIN of a bank card. If you want more, press **Use a password instead**.
 
+This first device needs no permission. Every later one does, see [step 5](#5-install-it-on-every-device).
+
 Only one login can exist. After yours, nobody else can make one, even if they know the address.
 
 Now the kingdom is empty and asks how you want to fill it. You used the website or your own computer before? Save a backup there and choose **I have a backup** here.
 
-## 4. Install it on every device
+## 4. Make it even safer
 
-Open the address, sign in with your email and password, and enter your PIN. Then:
+Three minutes that are worth it. Open **Menu**, **Safety**:
+
+1. **Second key**, **Set up.** An app on your phone then shows a new code every 30 seconds, and a login needs it. A stolen password alone is worth nothing any more. On an iPhone that app is there already, it is called **Passwords**. Google Authenticator works too. You type the code once on each device.
+2. **Messages**, **Turn on.** Your phone tells you when a new device wants to come in, after five wrong PINs, and when your password changes. Never an amount. On an iPhone this works only in the app on the Home Screen, so do [step 5](#5-install-it-on-every-device) there first.
+3. **Backup file**, **Save one.**
+
+## 5. Install it on every device
+
+Open the address and sign in with your email and password. The new device shows a number with two digits. Type that number on a device that is in already: the question **Is that you?** comes up there by itself. Then enter your PIN, and:
 
 | Device | How |
 |---|---|
@@ -56,7 +66,9 @@ Open the address, sign in with your email and password, and enter your PIN. Then
 | Mac or Windows, Chrome or Edge | The install sign at the right end of the address bar |
 | Android, Chrome | Three dots, then **Add to Home screen** or **Install app** |
 
-You sign in once in each app. After that, the PIN is enough.
+You sign in once in each app. After that, the PIN is enough. Only after seven days without use a device asks for email and password again.
+
+No other device at hand? Press **Use a setup code instead** and type a [new one](#when-something-is-wrong).
 
 ## When something is wrong
 
@@ -67,9 +79,12 @@ You sign in once in each app. After that, the PIN is enough.
 | "Your database is still empty" | Do [step 1](#1-make-your-database) again: run `setup.sql` in the SQL Editor |
 | "Supabase refused the … key" | Copy that key again from Supabase into Vercel, then **Redeploy** |
 | "The setup code is not right" | Make a new one, see below |
+| A number, and "Waiting for your other device" | Open the app on a device that is in already. If the question does not come up there, press **Menu**, **Refresh** or look at the notices at the top. After half an hour without an answer, sign in again |
 | "Your Supabase project does not answer", or "No connection" although you are online | Open [your projects](https://supabase.com/dashboard/projects). If yours is paused, press **Resume project**. Nothing is lost |
-| You forgot the PIN | Press **Forgot?** and type a new setup code, see below. Then choose a new PIN |
-| "Your database needs the newest version" | Do [A new version](#a-new-version), number 2 |
+| You forgot the PIN | Press **Forgot?**. A device that is still open can allow a new one, or a new setup code does, see below |
+| "Your database needs the newest version", or "can do more" | Do [A new version](#a-new-version), number 2 |
+| Your phone with the second key is gone | Make a new setup code, press **First time here, or password forgotten?**, tick **I no longer have my authenticator app**, and use the same email |
+| "The app does not have its secret key yet" | Add `SUPABASE_SECRET_KEY` in Vercel, then **Redeploy** |
 | You forgot the password | Make a new setup code, then press **First time here, or password forgotten?** and use the same email |
 
 **A new setup code.** Open the [SQL Editor](https://supabase.com/dashboard/project/_/sql/new) of your project, paste this line and press **Run**:
@@ -81,11 +96,13 @@ select kingdom_private.new_setup_code();
 ## Who can see your numbers
 
 - Your amounts are stored in your own Supabase project. Vercel only sends out the empty app. Whoever made this project has no access to any of it.
-- The database gives out nothing without your login **and** your PIN. Five wrong PINs close it for five minutes, then for longer and longer. Your password alone cannot replace the PIN: that needs a setup code from your own Supabase project.
-- A device keeps only its login, never your amounts or your PIN. **Lost a device?** Set a new password with a setup code: that ends the login on every device at once.
+- The database gives out nothing without your login, a device that you have allowed, **and** your PIN. With the second key a login needs a code from your phone as well. Five wrong PINs close it for five minutes, then for longer and longer, and the tenth in a row throws the device out.
+- Your password alone can neither replace the PIN nor let a new device in. That needs a device of yours that is open, or a setup code from your own Supabase project.
+- A device keeps only its login, never your amounts or your PIN. **Lost a device?** On another one open **Menu**, **Safety**, **Devices** and press **Throw out**. No other one left? Set a new password with a setup code: that ends the login on every device at once.
+- The messages to your phone go through Apple, Google or Mozilla, but locked so that only your phone can read them.
 - Whoever gets into your Supabase, Vercel or GitHub account can reach the data. So turn on two-step verification there, and for the email you use.
 
-**Keep a backup.** The free plan of Supabase makes none. So from time to time open **Settings**, **Your numbers**, **Save a backup**, and keep the file in a private place.
+**Keep a backup.** The free plan of Supabase makes none. The app keeps the [last 30 days](USING.md#earlier-days) in your database, but that does not help when the whole project is gone. So save a backup file once a month, the app reminds you.
 
 ## What it costs
 
@@ -96,6 +113,6 @@ Nothing. The free plans of Vercel (Hobby) and Supabase are enough for one person
 Your copy is your own and does not change by itself. To take over a newer version:
 
 1. Ask your AI, or make a new copy with the button above and give it the same three values.
-2. Copy the newest [`supabase/setup.sql`](../supabase/setup.sql), paste it into the [SQL Editor](https://supabase.com/dashboard/project/_/sql/new) of your project and press **Run**, like the first time. If it asks whether you are sure, press **Run this query**. Your numbers, your login and your PIN stay as they are.
+2. Copy the newest [`supabase/setup.sql`](../supabase/setup.sql), paste it into the [SQL Editor](https://supabase.com/dashboard/project/_/sql/new) of your project and press **Run**, like the first time. If it asks whether you are sure, press **Run this query**. Your numbers, your login and your PIN stay as they are, and the devices that are signed in stay in.
 
-Save a backup in the app before, as before every change.
+Save a backup in the app before, as before every change. In this order, first the app and then the database, everything goes on working in between.

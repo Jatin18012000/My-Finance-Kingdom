@@ -64,7 +64,7 @@ Your browser opens by itself. That is all: no packages, no settings, and your nu
 | Later you type | To |
 |---|---|
 | `node start.js` | start it again |
-| `node start.js ipad` | open it on your iPad and phone too, in the same Wi-Fi |
+| `node start.js ipad` | open it on your iPad and phone too, in the same Wi-Fi. You allow each one once |
 | `git pull` | get the newest version. Your numbers are kept apart and stay |
 
 **Never used a terminal, or no Git?** [The installation guide](docs/INSTALL.md) shows every click on a Mac, on Windows and on Linux, also with a double click instead of a terminal.
@@ -83,16 +83,19 @@ All pictures show an invented household.
 - **It never asks for a bank login, a card number or an OTP.** You type every amount yourself, or bring in a sheet.
 - **One exception, only if you want it:** a Google Sheet is fetched for you by the server of the website, which keeps nothing. If you do not like that, download the sheet as an Excel file and bring that in.
 - **It is attacked on purpose.** With every change, and once a week, more than a thousand attacks run against a copy of the app. [What it promises, and what it cannot](SECURITY.md).
+- **It looks after the door.** It locks itself when you leave it for a minute, one tap hides every amount, and something big asks for your PIN again. The last 30 days are kept, so a mistake can be undone. Where several devices share your numbers, a new one has to be allowed by you first. [All of it](docs/USING.md#safety).
 - **Everything can be read.** The whole program is here. [Who can see what](docs/HELP.md#who-can-see-my-numbers).
 
-Because nobody else has your numbers, nobody else can bring them back. So save a backup from time to time. The app reminds you.
+<img src="docs/safety.webp" alt="Four iPhone screens: all amounts hidden with one tap, a new iPad that asks to come in, the page Safety with what protects you, and the earlier days you can go back to">
+
+Because nobody else has your numbers, nobody else can bring them back. So save a backup from time to time. The file is locked with a password you choose, and the app reminds you once a month.
 
 ## All the instructions
 
 | Where | What |
 |---|---|
 | [Install](docs/INSTALL.md) | Mac, Windows, Linux, iPad, iPhone, Android. Updates, another computer, taking it away again |
-| [Play](docs/USING.md) | Every day, the kingdom, the treasury, backup, PIN and Reset to zero |
+| [Play](docs/USING.md) | Every day, the kingdom, the treasury, backup, safety, PIN and Reset to zero |
 | [Your sheet](docs/SHEET.md) | Excel, Google Sheets, your own list, bank statements |
 | [Your own private cloud](docs/CLOUD.md) | The same numbers on all your devices, everywhere |
 | [Help](docs/HELP.md) | Questions, answers, and what to do when something is wrong |

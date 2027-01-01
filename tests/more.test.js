@@ -5,7 +5,7 @@
 'use strict';
 const { describe, after } = require('node:test'), assert = require('node:assert/strict'), fs = require('fs');
 const { closeBrowser } = require('./browser.js'), { sample, typeIn, MORE } = require('./sample.js'), { cloud } = require('./cloud.js');
-const { rs, until, shows, toast, server, names, healthy, app, fill, press, formSays, formGone } = require('./steps.js');
+const { again, rs, until, shows, toast, server, names, healthy, app, fill, press, formSays, formGone } = require('./steps.js');
 
 const DEC = '2026-12', t_ = async g => (await server(g)).treasury, list = async (g, k = DEC) => (await server(g)).entries[k] || [];
 const line = async (t, words) => { await t.$('[data-quick]').fill(words); }, hint = async (t, words) => until(`the hint "${words}"`, async () => (await t.app.locator('#quickHint').innerText()).includes(words), 3000);
@@ -110,7 +110,7 @@ describe('limits, chests, quests and looking back', { concurrency: 4 }, () => {
   app('due soon, the calendar file and the Excel file', { size: 'mac', now: '2026-12-24 09:00' }, async (t, g) => {
     await t.enter(); await shows(t, '#secAdvice', '1 payment due soon'); await shows(t, '#secAdvice', 'Canara card on Sat 26 Dec');
     const [ics] = await Promise.all([t.page.waitForEvent('download'), t.act('reminders').click()]); assert.equal(ics.suggestedFilename(), 'my-finance-kingdom.ics'); const words = fs.readFileSync(await ics.path(), 'utf8'); assert.match(words, /^BEGIN:VCALENDAR\r\n/); assert.match(words, /SUMMARY:Laptop is due/);
-    await t.act('settings').click(); await t.$('details[data-sec="data"] summary').click(); const [xlsx] = await Promise.all([t.page.waitForEvent('download'), press(t, 'excel')]); assert.equal(xlsx.suggestedFilename(), 'my-finance-kingdom-2026-12-24.xlsx'); const b = fs.readFileSync(await xlsx.path()); assert.equal(b.subarray(0, 4).toString('latin1'), 'PK\u0003\u0004'); assert.ok(b.length > 5000); await press(t, 'close');
+    await t.act('settings').click(); await t.$('details[data-sec="data"] summary').click(); const [xlsx] = await Promise.all([t.page.waitForEvent('download'), press(t, 'excel').then(() => again(t))]); assert.equal(xlsx.suggestedFilename(), 'my-finance-kingdom-2026-12-24.xlsx'); const b = fs.readFileSync(await xlsx.path()); assert.equal(b.subarray(0, 4).toString('latin1'), 'PK\u0003\u0004'); assert.ok(b.length > 5000); await press(t, 'close');
   });
 
   app('an empty kingdom has no treasury, no streak and no errors', { g: () => cloud() }, async (t, g) => { await t.enter(); await t.act('start', DEC).click(); await fill(t, { a: '50,000' }); await press(t, 'save'); await toast(t, 'December started'); await formGone(t); await shows(t, '.streak', 'No streak yet'); await healthy(t, 'nearly empty'); });

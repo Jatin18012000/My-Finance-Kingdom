@@ -150,14 +150,18 @@ Your computer runs the app, and the other devices in the same Wi-Fi open it. All
    ```
 
 3. If your computer asks whether *node* may accept connections, press **Allow**. On Windows tick **Private networks**.
-4. The window now shows an address for your iPad, such as `http://192.168.1.20:4100`. Type it into Safari on the iPad, **with `http://` in front**, and enter your PIN.
-5. Press **Share**, then **Add to Home Screen**. From now on you start it there.
+4. The window now shows an address for your iPad, such as `http://192.168.1.20:4100`. Type it into Safari on the iPad, **with `http://` in front**. It shows a number already, but you do not need that one.
+5. Press **Share**, then **Add to Home Screen**, and open it from there. From now on you always start it there.
+6. Now it shows its own number with two digits and waits. Go to your computer and say that it is you: type the number into the window where the app runs and press Enter. Or open the app on the computer, where the question **Is that you?** comes up by itself.
+7. Now enter your PIN on the iPad. It is known from now on and asks only for the PIN.
 
 Good to know:
 
 - Your computer has to be on, awake, and in the same Wi-Fi.
 - The address can change when your router gives your computer a new number. The window always shows the right one. On a Mac it also shows one that ends in `.local`: use that, it stays.
-- **Use this at home, not in a café or a hotel.** Your PIN keeps others out, but in a Wi-Fi with strangers somebody could read along. For the way there, you want [your own private cloud](CLOUD.md).
+- You did not ask for that number? Then somebody else in your Wi-Fi is at the gate. Press **That is not me**, or simply type nothing. Without the number nobody comes in, not even with your PIN.
+- **Throw out** a device you no longer use: **Menu**, **Safety**, **Devices**.
+- **Use this at home, not in a café or a hotel.** Strangers cannot come in, but in a Wi-Fi with strangers somebody could read along. For the way there, you want [your own private cloud](CLOUD.md).
 
 ## Where your numbers are
 
@@ -165,10 +169,10 @@ In the folder **`my-kingdom-data`** in your home folder, apart from the program.
 
 | File | What it is |
 |---|---|
-| `kingdom.json` | Your numbers. They are not encrypted, just like any other document on your computer. Who can use your computer account could read them |
-| `copies/` | One copy for each day you changed something, the last 30, and one from before every reset |
+| `kingdom.json` | Your numbers, the devices you have allowed, and the diary. They are not encrypted, just like any other document on your computer. Who can use your computer account could read them |
+| `copies/` | One copy for each day you changed something, the last 30, and one from before every big change, the last 10 |
 
-You want an older state back? In the app: **Settings**, **Your numbers**, **Bring back a backup**, and choose one of the copies.
+You want an older state back? In the app: **Menu**, **Safety**, **Earlier days**, **Go back**.
 
 ## A new version
 
@@ -181,6 +185,8 @@ node start.js
 ```
 
 Without Git: download the ZIP again, and delete the old program folder. Your numbers lie apart from it and stay.
+
+You come from a version before January 2027? Then your iPad and phone ask to be allowed once, as in [step 6](#on-your-ipad-and-phone-too).
 
 The website is always the newest version. There is nothing to do.
 
@@ -203,6 +209,8 @@ Delete the folder `My-Finance-Kingdom`. If you want your numbers gone too, delet
 | *destination path 'My-Finance-Kingdom' already exists* | You have it already. Type `cd My-Finance-Kingdom`, then `node start.js` |
 | *My Finance Kingdom is running already* | It is open in another window. Use the address it shows |
 | The iPad cannot open the address | Same Wi-Fi on both, and not the one for guests? Started with `node start.js ipad`? Typed with `http://` and the number at the end? A VPN on one of them switched off? The question of the firewall answered with **Allow**? |
+| The iPad shows a number and waits | It wants to be allowed: type the number into the window on your computer, see [step 6](#on-your-ipad-and-phone-too) |
+| *Not let in* | Somebody said no, nobody answered for half an hour, or there were ten wrong PINs in a row. Press **Ask again** |
 | *The computer with your kingdom does not answer* | The app is not running on your computer any more, or the computer sleeps. Start it again |
 | The kingdom is slow or stays dark | **Menu**, **Simple view**, or put `/?view=plain` behind the address |
 

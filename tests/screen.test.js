@@ -5,7 +5,7 @@
 'use strict';
 const { describe, it, after } = require('node:test'), assert = require('node:assert/strict'), fs = require('fs'), path = require('path');
 const { closeBrowser } = require('./browser.js'), { sample, typeIn, MONTHS, SETTINGS, ENTRIES, MORE } = require('./sample.js');
-const { everyForm, until, shows, toast, server, names, healthy, app, fill, press, formGone } = require('./steps.js');
+const { letIn, everyForm, until, shows, toast, server, names, healthy, app, fill, press, formGone } = require('./steps.js');
 
 describe('every screen, every size', { concurrency: 4 }, () => {
   after(closeBrowser);
@@ -34,9 +34,9 @@ describe('every screen, every size', { concurrency: 4 }, () => {
     await t.enter();
     const top = () => t.app.evaluate(() => Math.round(document.querySelector('#secTreasure').getBoundingClientRect().top));
     await t.app.evaluate(() => { document.querySelector('#secTreasure').scrollIntoView(); scrollBy(0, 40); });
-    const was = await top(), n = names(t).length;
+    await until('the live line', () => g.joined); const was = await top(), n = names(t).length;
     await typeIn(g, Array.from({ length: 6 }, (_, i) => ['2026-12-21', 'Tea ' + i, 20 + i, 'Daily', i % 2 ? 'Food' : 'Travel ' + i]));
-    await t.away(3); await until('the new numbers', () => names(t).length > n); await t.quiet(); await until('the new kinds', async () => (await t.app.locator('#secKinds').textContent()).includes('kinds'));
+    await until('the new numbers', () => names(t).length > n); await t.quiet(); await until('the new kinds', async () => (await t.app.locator('#secKinds').textContent()).includes('kinds'));
     assert.ok(Math.abs(await top() - was) <= 2, `moved from ${was} to ${await top()}`);
   });
 
@@ -64,7 +64,7 @@ describe('every screen, every size', { concurrency: 4 }, () => {
 
   app('a browser that allows no storage and no wake lock', { init: `for (const s of ['localStorage', 'sessionStorage']) Object.defineProperty(window, s, { get() { throw new DOMException('denied', 'SecurityError'); } });
     Object.defineProperty(navigator, 'wakeLock', { value: undefined });` }, async (t, g) => {
-    await t.$('.login [data-f="email"]').fill(g.email); await t.$('.login [data-f="password"]').fill(g.password); await t.$('.login button[type="submit"]').click(); await shows(t, '.lock h2', 'Enter your PIN');
+    await t.$('.login [data-f="email"]').fill(g.email); await t.$('.login [data-f="password"]').fill(g.password); await t.$('.login button[type="submit"]').click(); await letIn(t, g); await shows(t, '.lock h2', 'Enter your PIN');
     await t.enter(); await t.act('sound').click(); await shows(t, '[data-act="sound"]', 'Sound on');
     await t.act('add').click(); await t.$('.ov [data-f="a"]').fill('15'); await press(t, 'save'); await toast(t, '₹15 added');
     assert.ok((await server(g)).entries['2026-12'].some(e => e.a === 15));
@@ -72,9 +72,9 @@ describe('every screen, every size', { concurrency: 4 }, () => {
 });
 
 describe('rules for the files of the page', () => {
-  const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), mine = ['public/index.html', 'public/app.js', 'public/world.js', 'public/stage.js', 'public/jewels.js', 'public/store.js', 'public/home.js', 'public/device.js', 'public/sample.js', 'public/rules.js', 'public/excel.js', 'public/sheet.js', 'public/app.css'].map(read), all = mine.join('\n'), vercel = JSON.parse(read('vercel.json')), config = read('public/config.js');
+  const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), mine = ['public/index.html', 'public/app.js', 'public/world.js', 'public/stage.js', 'public/jewels.js', 'public/store.js', 'public/home.js', 'public/device.js', 'public/sample.js', 'public/rules.js', 'public/excel.js', 'public/sheet.js', 'public/safe.js', 'public/sw.js', 'public/app.css'].map(read), all = mine.join('\n'), vercel = JSON.parse(read('vercel.json')), config = read('public/config.js');
   it('the page asks no outside address by itself: only links you press, and the sheet you give it', () => {
-    const hosts = [...new Set([...all.replace(/http:\/\/schemas\.openxmlformats\.org\/[\w/.-]+/g, '') /* names inside an Excel file, never opened */.matchAll(/https?:\/\/([a-z0-9.-]+\.[a-z]{2,})/gi)].map(m => m[1]))].sort(); assert.deepEqual(hosts, ['docs.google.com', 'wa.me']);
+    const hosts = [...new Set([...all.replace(/http:\/\/schemas\.openxmlformats\.org\/[\w/.-]+/g, '') /* names inside an Excel file, never opened */.matchAll(/https?:\/\/([a-z0-9.-]+\.[a-z]{2,})/gi)].map(m => m[1]))].sort(); assert.deepEqual(hosts, ['docs.google.com', 'supabase.com', 'wa.me']);
     assert.doesNotMatch(all, /(?:fetch|EventSource|WebSocket|src=|import)\(?["'`]https?:/); assert.match(mine[0], /name="robots" content="noindex/, 'a private copy stays out of search engines');
   });
   it('the browser may talk to Supabase and to nothing else', () => {

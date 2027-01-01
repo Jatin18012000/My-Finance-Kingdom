@@ -16,6 +16,7 @@ describe('every screen, every size', { concurrency: 4 }, () => {
     await healthy(t, 'all entries');
     await everyForm(t, async form => {
       await healthy(t, form);
+      if (form === 'safety') return; /* it has no button at the end */
       const b = await t.$('.ov .sfoot .gold').boundingBox(), high = await t.app.evaluate(() => innerHeight); assert.ok(b.y >= 0 && b.y + b.height <= high, `the main button of "${form}" is always in reach`);
     });
   });

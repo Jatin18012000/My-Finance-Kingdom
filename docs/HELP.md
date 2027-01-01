@@ -36,14 +36,14 @@ No. It counts what you type and turns it into a game.
 | Where you use it | Where the numbers are | Who can get at them |
 |---|---|---|
 | The website | In this browser on your device, locked with your PIN or password | Whoever has your device **and** the PIN. Not the people who made the app: nothing is sent to them |
-| Your own computer | In the folder `my-kingdom-data` on it | Whoever can use your account on that computer. Other devices in your Wi-Fi need the PIN |
-| Your own cloud | In your own Supabase database | Whoever has your login **and** the PIN, or gets into your Supabase account |
+| Your own computer | In the folder `my-kingdom-data` on it | Whoever can use your account on that computer. Other devices in your Wi-Fi have to be allowed by you first, and need the PIN |
+| Your own cloud | In your own Supabase database | Whoever has your login, a device that you have allowed **and** the PIN, or gets into your Supabase account |
 
 - There is no tracking, no advertising and no statistics.
 - The page is not allowed to talk to any other address. Your browser itself enforces that.
 - **A Google Sheet** that you attach on the website is fetched from Google by the server of the website and handed to your browser. Nothing of it is kept. The link stays on your device.
 - **Ask Muse** opens WhatsApp. Only then, and only what you see under **See what is sent**, goes to Meta.
-- **A backup file** and **an exported Excel file** are not locked. Keep them in a private place.
+- **A backup file** opens only with the password you chose for it. **An exported Excel file** is not locked, so keep it in a private place.
 
 A PIN with 6 digits keeps away everybody who picks up your phone. It is no safe against an expert who copies the locked numbers from your unlocked device and lets strong computers try every PIN. So lock the device itself too. And if you want to be safe from that as well, use a long password instead of a PIN: **Settings**, **PIN or password**, **Change PIN**, **Use a password instead**.
 
@@ -52,8 +52,14 @@ A PIN with 6 digits keeps away everybody who picks up your phone. It is no safe 
 **How do I get rid of the sample entries?**
 **Menu**, **Settings**, **Your numbers**, **Reset to zero**. Or tap **These are sample entries** at the top.
 
-**Can I undo Reset to zero?**
-With a backup: **I have a backup**. On your own computer there is also a copy from before each reset, in the folder `my-kingdom-data/copies`.
+**Can I undo Reset to zero, or a month I deleted?**
+Yes: **Menu**, **Safety**, **Earlier days**, and there **Before a big change**. Press **Go back** twice.
+
+**I forgot the password of my backup file.**
+Then nobody can open this file, not even the people who made the app. Your numbers in the app are still there, so save a new one and keep its password in the password app of your phone.
+
+**I lost my phone.**
+On the website the numbers are locked with your PIN or password, and your backup brings them to the new phone. On your own computer and in your own cloud open **Menu**, **Safety**, **Devices** on another device and press **Throw out**.
 
 **I began with one way. Can I change?**
 Yes. Press **Save a backup** where you are now, and choose **I have a backup** where you want to go. This works in every direction: website, own computer, own cloud, a new phone.
@@ -86,7 +92,11 @@ Look at the [table of what often goes wrong](#an-amount-looks-wrong) below.
 | *One thing needs a look*, and a tab with a row | Correct this row in the sheet and choose the file again. Until then nothing is changed |
 | *Your numbers can only be locked at an address that starts with https* | Open the app at an address with `https://`, or [on your own computer](INSTALL.md) |
 | *This browser does not keep anything* | You are in a private window, or the device is full |
-| *Too many wrong tries* | Wait five minutes |
+| *Too many wrong tries* | Wait the time it says. It gets longer with every further wrong try |
+| The app asks for the PIN again and again | It locks itself after one minute away, or five minutes without a touch. Before something big it asks once more. That is on purpose |
+| All amounts are dots | They are hidden. Tap the eye at the top right |
+| *One more step*, and a number with two digits | This device is new. [Allow it on another one](USING.md#a-new-device) |
+| *Five wrong tries in a row* at the top | Somebody typed wrong PINs. Was it you? Then press **OK**. If not, **Menu**, **Safety** shows on which device |
 | I forgot the PIN | [Three ways, depending on where you use it](USING.md#the-pin) |
 | The kingdom is slow, dark or does not appear | **Menu**, **Simple view**, or put `/?view=plain` behind the address |
 | Only lists, and no 3D kingdom | Press **Show the living 3D kingdom** at the end of the page. If it does not appear, load the page again, best with a better connection |

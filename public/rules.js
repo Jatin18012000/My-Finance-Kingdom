@@ -118,6 +118,7 @@ function config(data) {
   const v = Object.assign({}, START), given = boxOf(data.values), prices = boxOf(data.prices), worth = boxOf(data.worth);
   Object.keys(START).forEach(k => { if (has(given, k)) v[k] = num_(given[k]); });
   return {
+    saved: isDay(data.saved) ? data.saved : '', /* the day of the last backup file */
     dailyLimit: v.dailyLimit, vaultTarget: v.vaultTarget, thresholds: [v.star1, v.star2, v.star3],
     goals: { emergencySaved: v.emergencySaved, emergencyTarget: v.emergencyTarget, investTarget: v.investTarget, investBefore: v.investBefore },
     emis: listOf(data.emis).map(e => ({ ...e, name: wordOf(e.name) })).filter(e => e.name && isMonth(e.end)).map(e => ({ id: e.name, name: e.name, label: e.name, amt: num_(e.amt), start: isMonth(e.start) ? e.start : e.end, end: e.end, dueDay: dayOf(e.dueDay), total: num_(e.total) || null, icon: wordOf(e.icon, 16) || '💳', by: wordOf(e.by) })),

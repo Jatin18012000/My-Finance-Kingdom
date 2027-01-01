@@ -3,7 +3,7 @@
  */
 'use strict';
 const { it } = require('node:test'), assert = require('node:assert/strict');
-const { PLACES, PATIENCE, openApp, ready } = require('./browser.js'), { sample } = require('./sample.js');
+const { PLACES, PATIENCE, openApp, ready } = require('./browser.js'), { sample } = require('./sample.js'), { PIN } = require('./cloud.js');
 
 const rs = n => { n = Math.round(n); return (n < 0 ? '-₹' : '₹') + Math.abs(n).toLocaleString('en-IN'); };
 const until = async (what, f, ms = PATIENCE) => { for (const end = Date.now() + ms; ;) { if (await f()) return; if (Date.now() > end) throw new Error('waited too long for: ' + what); await new Promise(ok => setTimeout(ok, 15)); } };
@@ -49,6 +49,11 @@ const press = (t, what, arg) => t.app.locator('.ov').last().locator(`[data-do="$
 const formSays = (t, words) => shows(t, '.ov .sfoot .err', words);
 const formGone = async t => until('the form to close', async () => !(await t.count('.ov')));
 
+/** The other device of the same person lets in whoever waits: the PIN again, and the number that stands on the waiting screen. */
+const letIn = async (t, g) => { await shows(t, '.bignum', /^\d\d$/); if (!g.me) await g.open(); const number = +(await t.text('.bignum')), [one] = (await g.ask('kingdom_load')).safety.asking; await g.ask('kingdom_sure', { pin: PIN }); assert.deepEqual(await g.ask('kingdom_allow', { device: one.id, number }), { ok: true }); await t.page.clock.runFor(3100); return one; };
+/** The PIN once more, before something big. */
+const again = async (t, pin = PIN) => { await shows(t, '.lockov h2', 'Your PIN once more'); await t.pin(pin); };
+
 const TILES = ['daily', 'invest', 'epf', 'income', 'emi', 'card', 'bill', 'oneoff', 'bonus'];
 /** Opens every form, with all its parts unfolded and every tile pressed. */
 async function everyForm(t, look) {
@@ -65,6 +70,10 @@ async function everyForm(t, look) {
     }
     await look(act); await press(t, 'close'); if (await t.count('.ov')) await press(t, 'close'); await formGone(t);
   }
+  for (const [act, words] of [['safety', 'PIN with 6 digits'], ['backup', 'Password for this file'], ['secondkey', 'Copy the key']]) { /* these stand behind a notice or the PIN */
+    await t.app.evaluate(what => { const b = document.createElement('button'); b.dataset.act = what; document.body.appendChild(b); b.click(); b.remove(); }, act); await t.app.locator('.lockov, .ov .sbody', { hasText: new RegExp(words + '|once more') }).first().waitFor(); if (await t.count('.lockov')) { await t.pin(); await shows(t, '.ov .sbody', words); }
+    await t.app.evaluate(() => document.querySelectorAll('.ov details').forEach(d => { d.open = true; })); await look(act); await press(t, 'close'); await formGone(t);
+  }
 }
 
-module.exports = { everyForm, rs, until, shows, toast, server, names, healthy, app, fill, press, formSays, formGone };
+module.exports = { PIN, letIn, again, everyForm, rs, until, shows, toast, server, names, healthy, app, fill, press, formSays, formGone };

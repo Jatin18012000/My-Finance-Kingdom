@@ -4,10 +4,10 @@
   "description": "Tests with invented data. Only for whoever changes the code: nothing here goes to Vercel or Supabase.",
   "scripts": {
     "test": "npm run test:locks && npm run test:attacks && npm run test:forms && npm run test:screens && npm run test:sizes && npm run test:world",
-    "test:locks": "node --test database.test.js setup.test.js home.test.js rules.test.js sheet.test.js list.test.js google.test.js sample.test.js",
+    "test:locks": "node --test database.test.js door.test.js alarm.test.js setup.test.js home.test.js rules.test.js sheet.test.js list.test.js google.test.js sample.test.js",
     "test:attacks": "node --test attack.test.js",
     "test:forms": "node --test forms.test.js more.test.js",
-    "test:screens": "node --test app.test.js start.test.js screen.test.js",
+    "test:screens": "node --test app.test.js start.test.js safety.test.js screen.test.js",
     "test:sizes": "node --test width.test.js",
     "test:world": "node --test world.test.js",
     "test:races": "node --test race.test.js"

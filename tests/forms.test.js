@@ -5,7 +5,7 @@
 'use strict';
 const { describe, after } = require('node:test'), assert = require('node:assert/strict');
 const { closeBrowser } = require('./browser.js'), { sample, typeIn, MONTHS, SETTINGS } = require('./sample.js'), { cloud } = require('./cloud.js'), Kingdom = require('../public/rules.js');
-const { rs, until, shows, toast, server, names, healthy, app, fill, press, formSays, formGone } = require('./steps.js');
+const { again, rs, until, shows, toast, server, names, healthy, app, fill, press, formSays, formGone } = require('./steps.js'), Safe = require('../public/safe.js');
 
 const DEC = '2026-12', stars = n => '★'.repeat(n) + '☆'.repeat(3 - n);
 const list = async (g, k = DEC) => (await server(g)).entries[k] || [], sums = async (g, k = DEC) => (await server(g)).months[k].c;
@@ -227,11 +227,11 @@ describe('months, settings and Muse', { concurrency: 4 }, () => {
     assert.equal((await sums(g)).oneoff, was);
   });
 
-  app('deleting a month takes two taps', {}, async (t, g) => {
+  app('deleting a month takes two taps and the PIN', {}, async (t, g) => {
     await t.enter(); await t.act('month', '2026-09').click(); await t.act('edit', '2026-09').click();
     await press(t, 'wipe'); await shows(t, '.ov [data-do="wipe"]', 'Tap again to delete it');
     assert.ok((await months(g))['2026-09']);
-    await press(t, 'wipe'); await toast(t, 'September deleted'); await formGone(t);
+    await press(t, 'wipe'); await again(t); await toast(t, 'September deleted'); await formGone(t);
     assert.deepEqual(Object.keys(await months(g)).sort(), ['2026-08', '2026-10', '2026-11', '2026-12']);
   });
 
@@ -248,7 +248,7 @@ describe('months, settings and Muse', { concurrency: 4 }, () => {
   app('settings: only what you changed is sent, and mistakes are explained', {}, async (t, g) => {
     await t.enter(); await t.act('settings').click(); await t.$('details[data-sec="goals"] summary').click();
     await fill(t, { dailyLimit: '9,000' }); await press(t, 'save'); await toast(t, 'Settings saved'); await formGone(t);
-    assert.deepEqual(t.calls.filter(c => c[0] === 'kingdom_save').pop()[1], { p: { settings: { values: { dailyLimit: 9000 } } } });
+    assert.deepEqual(t.calls.filter(c => c[0] === 'kingdom_save').pop()[1], { p: { settings: { values: { dailyLimit: 9000 } }, today: '2026-12-21' } });
     await shows(t, '#secQuests', 'Daily expenses ≤ ₹9,000');
 
     await t.act('settings').click(); await t.$('details[data-sec="stars"] summary').click(); await fill(t, { star2: '5' }); await press(t, 'save'); await formSays(t, 'Each star needs a higher %'); await fill(t, { star2: '20' });
@@ -317,19 +317,21 @@ describe('months, settings and Muse', { concurrency: 4 }, () => {
   /* ---------- backup ---------- */
   app('a backup holds everything and brings everything back', { size: 'mac' }, async (t, g) => {
     await t.enter(); const before = (await g.open()).raw; await t.act('settings').click(); await t.$('details[data-sec="data"] summary').click();
-    const [file] = await Promise.all([t.page.waitForEvent('download'), press(t, 'backup')]); assert.equal(file.suggestedFilename(), 'my-finance-kingdom-2026-12-21.json'); await toast(t, 'Backup saved');
-    const words = require('fs').readFileSync(await file.path(), 'utf8'), b = JSON.parse(words); assert.deepEqual([b.months, b.settings, b.entries.length], [before.months, before.settings, before.entries.length]);
+    await press(t, 'backup'); await again(t); await shows(t, '.sheet h2', 'Save a backup'); await healthy(t, 'backup'); await fill(t, { one: 'short', two: 'short' }); await press(t, 'save'); await formSays(t, 'At least 8 characters.'); await fill(t, { one: 'my file word', two: 'my file ward' }); await press(t, 'save'); await formSays(t, 'The two passwords are different.'); await fill(t, { two: 'my file word' });
+    const [file] = await Promise.all([t.page.waitForEvent('download'), press(t, 'save')]); assert.equal(file.suggestedFilename(), 'my-finance-kingdom-2026-12-21.json'); await toast(t, 'Backup saved'); const locked = require('fs').readFileSync(await file.path(), 'utf8'); assert.ok(!/Home loan|62000/.test(locked), 'nobody can read it without the password'); before.settings.saved = '2026-12-21';
+    const words = await Safe.open(locked, 'my file word'), b = JSON.parse(words); delete b.settings.saved; const { saved, ...was } = before.settings; assert.deepEqual([b.months, b.settings, b.entries.length], [before.months, was, before.entries.length]);
     const choose = async (name, words) => { const [c] = await Promise.all([t.page.waitForEvent('filechooser'), press(t, 'restore')]); await c.setFiles({ name, mimeType: 'application/json', buffer: Buffer.from(words) }); };
     await choose('holiday.json', '{"photos": 3}'); await formSays(t, 'That file is not a backup of My Finance Kingdom. Nothing was changed.');
     await g.save({ months: { '2026-08': null, '2026-12': [] }, gone: before.entries.slice(0, 30).map(e => e.id), settings: { values: { dailyLimit: 1 }, emis: [] } });
-    await choose('my-finance-kingdom-2026-12-21.json', words); await shows(t, '.ov [data-do="restore"]', 'Tap again: replaces everything'); assert.equal(Object.keys((await g.open()).raw.months).includes('2026-08'), false, 'nothing happens before the second tap');
-    await press(t, 'restore'); await toast(t, 'Backup is back'); await formGone(t); const after = (await g.open()).raw; assert.deepEqual([after.months, after.settings, after.entries], [before.months, before.settings, before.entries]);
+    await choose('my-finance-kingdom-2026-12-21.json', locked); await shows(t, '.sheet h2', 'Open the backup'); await fill(t, { key: 'not the word' }); await press(t, 'go'); await formSays(t, 'That is not the password of this file'); await fill(t, { key: 'my file word' }); await press(t, 'go'); await shows(t, '.ov [data-do="restore"]', 'Tap again: replaces everything'); assert.equal(Object.keys((await g.open()).raw.months).includes('2026-08'), false, 'nothing happens before the second tap');
+    await press(t, 'restore'); await t.page.waitForTimeout(300); if (await t.count('.lockov')) await t.pin(); await toast(t, 'Backup is back'); await formGone(t); const after = (await g.open()).raw; delete after.settings.saved; assert.deepEqual([after.months, after.settings, after.entries], [before.months, was, before.entries]);
   });
 
   /* ---------- Muse ---------- */
   app('Ask Muse: the question and your numbers go into the WhatsApp link, and nowhere else', {}, async (t, g) => {
     await t.ctx.grantPermissions(['clipboard-read', 'clipboard-write']); await t.enter(); await t.act('muse').click();
     const link = async () => { const u = new URL(await t.$('.ov a.gold').getAttribute('href')); assert.equal(u.origin + u.pathname, 'https://wa.me/'); return u.searchParams.get('text'); };
+    await until('the numbers behind "See what is sent"', async () => (await t.app.locator('.ov .pre').textContent()).includes('My budget summary')); assert.equal(await link(), 'Where did most of my money go this month?', 'no number leaves by accident'); await t.$('.ov [data-f="with"]').check();
     await until('the numbers', async () => (await link()).includes('My budget summary')); const words = Kingdom.museText(await server(g)), when = /Updated [^.]*/; assert.match(words, /Money left: ₹/);
     assert.equal((await link()).replace(when, ''), ('Where did most of my money go this month?\n\nHere are my numbers:\n' + words).replace(when, ''));
     assert.ok(encodeURIComponent(words).length < 8000, 'short enough for a link');
@@ -337,6 +339,6 @@ describe('months, settings and Muse', { concurrency: 4 }, () => {
     await fill(t, { q: 'How much is left & why?' }); assert.ok((await link()).startsWith('How much is left & why?\n\nHere'));
     await t.$('.ov [data-f="with"]').uncheck(); assert.equal(await link(), 'How much is left & why?');
     await press(t, 'copy'); await shows(t, '.ov [data-do="copy"]', 'Copied'); assert.equal(await t.app.evaluate(() => navigator.clipboard.readText()), 'How much is left & why?');
-    assert.deepEqual(t.blocked.filter(u => !/^https:\/\/fonts\./.test(u)), []);
+    assert.deepEqual(t.blocked, [], 'the page asks nobody else for anything');
   });
 });
