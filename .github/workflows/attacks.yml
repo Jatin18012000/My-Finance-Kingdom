@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [locks, attacks, screens, forms, sizes, world]
+        part: [locks, attacks, login, screens, forms, sizes, world]
     defaults:
       run:
         working-directory: tests

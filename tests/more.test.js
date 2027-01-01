@@ -5,7 +5,7 @@
 'use strict';
 const { describe, after } = require('node:test'), assert = require('node:assert/strict'), fs = require('fs');
 const { closeBrowser } = require('./browser.js'), { sample, typeIn, MORE } = require('./sample.js'), { cloud } = require('./cloud.js');
-const { again, rs, until, shows, toast, server, names, healthy, app, fill, press, formSays, formGone } = require('./steps.js');
+const { pressTwice, again, rs, until, shows, toast, server, names, healthy, app, fill, press, formSays, formGone } = require('./steps.js');
 
 const DEC = '2026-12', t_ = async g => (await server(g)).treasury, list = async (g, k = DEC) => (await server(g)).entries[k] || [];
 const line = async (t, words) => { await t.$('[data-quick]').fill(words); }, hint = async (t, words) => until(`the hint "${words}"`, async () => (await t.app.locator('#quickHint').innerText()).includes(words), 3000);
@@ -31,7 +31,7 @@ describe('the Royal Treasury', { concurrency: 4 }, () => {
     }
     if (await t.count('[data-act="pieces"]')) await t.act('pieces').click(); assert.equal(await t.count('#secWorth button.piece'), 13);
     await t.$('.piece:has-text("Axis savings")').click(); await shows(t, '.ov h2', 'Change this'); assert.equal(await t.$('.ov [data-f="value"]').inputValue(), '38,200'); await fill(t, { value: '40,200' }); await effect(t, 'Worth today: ₹40,200'); await press(t, 'save'); await toast(t, 'Saved'); await formGone(t); assert.ok(Math.abs((await t_(g)).net - x.net - 2000) < 1);
-    await t.$('.piece:has-text("Wedding chain")').click(); assert.deepEqual([await t.$('.ov [data-f="grams"]').inputValue(), await t.$('.ov [data-f="purity"]').inputValue(), await t.$('.ov [data-f="on"]').inputValue()], ['18.4', '22', '2025-02-11']); await press(t, 'drop'); await press(t, 'drop'); await toast(t, 'Deleted'); await formGone(t);
+    await t.$('.piece:has-text("Wedding chain")').click(); assert.deepEqual([await t.$('.ov [data-f="grams"]').inputValue(), await t.$('.ov [data-f="purity"]').inputValue(), await t.$('.ov [data-f="on"]').inputValue()], ['18.4', '22', '2025-02-11']); await pressTwice(t, 'drop'); await toast(t, 'Deleted'); await formGone(t);
     assert.ok(!(await t_(g)).items.some(i => i.name === 'Wedding chain')); assert.equal((await t_(g)).items.length, 12);
   });
 
@@ -74,7 +74,7 @@ describe('limits, chests, quests and looking back', { concurrency: 4 }, () => {
     await t.enter(); await t.act('chest', 'new').click(); await press(t, 'save'); await formSays(t, 'Give it a name.'); await fill(t, { name: 'Goa trip' }); await press(t, 'save'); await formSays(t, 'How much do you need?'); await fill(t, { target: '30,000', saved: '6,000', by: '2027-03' }); await press(t, 'save'); await toast(t, 'Saved'); await formGone(t);
     await shows(t, '.chestbtn', '₹6,000 a month until Mar-27'); await t.$('.chestbtn').click(); await fill(t, { saved: '30,000' }); await Promise.all([shows(t, '.celebrate', 'Goa trip is full!'), press(t, 'save')]); await shows(t, '.chestbtn', 'Full. Enjoy it!'); assert.equal((await server(g)).cfg.chests[0].saved, 30000);
     await t.$('.celebrate .banner').click(); await shows(t, '.celebrate', 'Achievement unlocked'); assert.match(await t.text('.celebrate'), /Chest Opener/); assert.equal(await t.count('.celebrate'), 1, 'one after the other'); await t.$('.celebrate .banner').click(); await until('the end of the party', async () => !(await t.count('.celebrate')));
-    await t.$('.chestbtn').click(); await press(t, 'drop'); await press(t, 'drop'); await toast(t, 'Deleted'); await formGone(t); assert.deepEqual((await server(g)).cfg.chests, []);
+    await t.$('.chestbtn').click(); await pressTwice(t, 'drop'); await toast(t, 'Deleted'); await formGone(t); assert.deepEqual((await server(g)).cfg.chests, []);
   });
 
   app('a celebration waits for the one before it, and locking ends them all', {}, async t => {

@@ -5,7 +5,7 @@
 'use strict';
 const { describe, after } = require('node:test'), assert = require('node:assert/strict');
 const { closeBrowser } = require('./browser.js'), { sample, typeIn, MONTHS, SETTINGS } = require('./sample.js'), { cloud } = require('./cloud.js'), Kingdom = require('../public/rules.js');
-const { again, rs, until, shows, toast, server, names, healthy, app, fill, press, formSays, formGone } = require('./steps.js'), Safe = require('../public/safe.js');
+const { pressTwice, again, rs, until, shows, toast, server, names, healthy, app, fill, press, formSays, formGone } = require('./steps.js'), Safe = require('../public/safe.js');
 
 const DEC = '2026-12', stars = n => '★'.repeat(n) + '☆'.repeat(3 - n);
 const list = async (g, k = DEC) => (await server(g)).entries[k] || [], sums = async (g, k = DEC) => (await server(g)).months[k].c;
@@ -110,7 +110,7 @@ describe('adding an amount', { concurrency: 4 }, () => {
     await t.act('entry', e.id).click(); await fill(t, { d: '2026-11-15' }); await effect(t, 'Left in November'); await press(t, 'save'); await toast(t, `₹${e.a + 100} saved in November`); await formGone(t);
     assert.ok(!(await list(g)).some(x => x.id === e.id)); assert.ok((await list(g, '2026-11')).some(x => x.id === e.id)); assert.equal(await t.count(`.pay[data-arg="${e.id}"]`), 0);
     await t.act('month', '2026-11').click(); await t.act('entry', e.id).click(); await press(t, 'drop'); await shows(t, '.ov [data-do="drop"]', 'Tap again to delete'); assert.ok((await list(g, '2026-11')).some(x => x.id === e.id));
-    await press(t, 'drop'); await toast(t, 'Deleted'); await formGone(t); assert.ok(!(await list(g, '2026-11')).some(x => x.id === e.id));
+    await pressTwice(t, 'drop'); await toast(t, 'Deleted'); await formGone(t); assert.ok(!(await list(g, '2026-11')).some(x => x.id === e.id));
   });
 
   app('it is added once, even when the answer got lost', {}, async (t, g) => {
@@ -214,7 +214,7 @@ describe('months, settings and Muse', { concurrency: 4 }, () => {
 
   app('a new star is celebrated, but not for money that has only just come in', {}, async (t, g) => {
     await t.enter(); assert.equal((await sums(g)).stars, 2); await add(t, 'bonus'); await fill(t, { a: '10000', n: 'Festival bonus' }); await press(t, 'save'); await toast(t, '₹10,000 added'); await formGone(t); assert.equal((await sums(g)).stars, 3); assert.equal(await t.count('.celebrate'), 0);
-    await t.act('entry', (await list(g)).find(e => e.n === 'Festival bonus').id).click(); await press(t, 'drop'); await press(t, 'drop'); await formGone(t); assert.equal((await sums(g)).stars, 2);
+    await t.act('entry', (await list(g)).find(e => e.n === 'Festival bonus').id).click(); await pressTwice(t, 'drop'); await formGone(t); assert.equal((await sums(g)).stars, 2);
     await t.act('edit', DEC).click(); await newLine(t, 'bonus', 'Festival bonus', '10000');
     await Promise.all([shows(t, '.celebrate', 'December now has 3★'), press(t, 'save')]);
   });
@@ -231,7 +231,7 @@ describe('months, settings and Muse', { concurrency: 4 }, () => {
     await t.enter(); await t.act('month', '2026-09').click(); await t.act('edit', '2026-09').click();
     await press(t, 'wipe'); await shows(t, '.ov [data-do="wipe"]', 'Tap again to delete it');
     assert.ok((await months(g))['2026-09']);
-    await press(t, 'wipe'); await again(t); await toast(t, 'September deleted'); await formGone(t);
+    await pressTwice(t, 'wipe'); await again(t); await toast(t, 'September deleted'); await formGone(t);
     assert.deepEqual(Object.keys(await months(g)).sort(), ['2026-08', '2026-10', '2026-11', '2026-12']);
   });
 
@@ -324,7 +324,7 @@ describe('months, settings and Muse', { concurrency: 4 }, () => {
     await choose('holiday.json', '{"photos": 3}'); await formSays(t, 'That file is not a backup of My Finance Kingdom. Nothing was changed.');
     await g.save({ months: { '2026-08': null, '2026-12': [] }, gone: before.entries.slice(0, 30).map(e => e.id), settings: { values: { dailyLimit: 1 }, emis: [] } });
     await choose('my-finance-kingdom-2026-12-21.json', locked); await shows(t, '.sheet h2', 'Open the backup'); await fill(t, { key: 'not the word' }); await press(t, 'go'); await formSays(t, 'That is not the password of this file'); await fill(t, { key: 'my file word' }); await press(t, 'go'); await shows(t, '.ov [data-do="restore"]', 'Tap again: replaces everything'); assert.equal(Object.keys((await g.open()).raw.months).includes('2026-08'), false, 'nothing happens before the second tap');
-    await press(t, 'restore'); await t.page.waitForTimeout(300); if (await t.count('.lockov')) await t.pin(); await toast(t, 'Backup is back'); await formGone(t); const after = (await g.open()).raw; delete after.settings.saved; assert.deepEqual([after.months, after.settings, after.entries], [before.months, was, before.entries]);
+    await pressTwice(t, 'restore'); await t.page.waitForTimeout(300); if (await t.count('.lockov')) await t.pin(); await toast(t, 'Backup is back'); await formGone(t); const after = (await g.open()).raw; delete after.settings.saved; assert.deepEqual([after.months, after.settings, after.entries], [before.months, was, before.entries]);
   });
 
   /* ---------- Muse ---------- */

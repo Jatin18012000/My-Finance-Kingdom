@@ -5,7 +5,7 @@
 'use strict';
 const { describe, after } = require('node:test'), assert = require('node:assert/strict'), fs = require('fs');
 const { login, AGENT } = require('./database.js'), { closeBrowser } = require('./browser.js'), { typeIn } = require('./sample.js'), Safe = require('../public/safe.js');
-const { PIN, until, shows, toast, server, healthy, app, fill, press, formSays, formGone, again } = require('./steps.js');
+const { pressTwice, tapTwice, PIN, until, shows, toast, server, healthy, app, fill, press, formSays, formGone, again } = require('./steps.js');
 
 const KEY = 'a1'.repeat(32), months = async g => (await g.open()).raw.months;
 /** Somebody signs in with the right password on a Windows computer. */
@@ -34,15 +34,15 @@ describe('safety', { concurrency: 4 }, () => {
   app('devices, the diary, "Throw out" and the red button', { size: 'mac' }, async (t, g) => {
     await t.enter(); const w = await stranger(g); await g.d.allow(w); await g.as(w, 'kingdom_unlock', { pin: PIN }); await typeIn(g, [['2026-12-21', 'Tea', 20, 'Daily', 'Food']]); await act(t, 'safety'); await shows(t, '.srow', 'PIN with 6 digits'); await healthy(t, 'safety');
     await part(t, 'devices'); await shows(t, '.dev', 'this one'); await part(t, 'diary'); await shows(t, '.drow', 'Saved something'); await shows(t, '.drow', 'Opened'); await part(t, 'days'); await healthy(t, 'safety, all open');
-    const row = t.$('.dev', { hasText: 'Windows' }).filter({ hasText: 'Windows' }).locator('button'); await row.click(); await shows(t, '.dev button', 'Tap again'); await row.click(); await again(t); await toast(t, 'It is out'); await assert.rejects(g.as(w, 'kingdom_load'), /SIGNED_OUT/); assert.equal(await t.$('.dev').filter({ hasText: 'Windows' }).count(), 0); await shows(t, '.drow', 'Thrown out');
-    await press(t, 'outall'); await shows(t, '.ov [data-do="outall"]', 'only this device stays'); await press(t, 'outall'); await toast(t, 'Only this device is left'); await assert.rejects(g.ask('kingdom_load'), /SIGNED_OUT/); assert.equal(await t.count('.dev'), 1); await press(t, 'close'); await formGone(t);
+    const row = t.$('.dev', { hasText: 'Windows' }).filter({ hasText: 'Windows' }).locator('button'); await row.click(); await shows(t, '.dev button', 'Tap again'); await tapTwice(row); await again(t); await toast(t, 'It is out'); await assert.rejects(g.as(w, 'kingdom_load'), /SIGNED_OUT/); assert.equal(await t.$('.dev').filter({ hasText: 'Windows' }).count(), 0); await shows(t, '.drow', 'Thrown out');
+    await press(t, 'outall'); await shows(t, '.ov [data-do="outall"]', 'only this device stays'); await pressTwice(t, 'outall'); await toast(t, 'Only this device is left'); await assert.rejects(g.ask('kingdom_load'), /SIGNED_OUT/); assert.equal(await t.count('.dev'), 1); await press(t, 'close'); await formGone(t);
   });
 
   app('the second key: set up with a code, asked for from then on, and taken off again', { size: 'mac', tips: true }, async (t, g) => {
     await t.enter(); await shows(t, '#secAdvice', 'Set up your second key'); await t.act('secondkey').click(); await again(t); await shows(t, '.qr', 'JBSW Y3DP'); await healthy(t, 'second key'); assert.equal(await t.app.evaluate(() => document.querySelector('.qr img').naturalWidth > 0), true, 'the picture can be scanned');
     await press(t, 'done'); await formSays(t, 'Type the six digits'); await fill(t, { proof: '000 000' }); await press(t, 'done'); await formSays(t, 'That code is not right'); await fill(t, { proof: '314 159' }); await press(t, 'done'); await toast(t, 'Your second key is on'); await formGone(t);
     assert.deepEqual((await g.d.sql('select status::text s from auth.mfa_factors where user_id = $1', [g.user])).map(f => f.s), ['verified'], 'half-finished ones are gone'); await assert.rejects(g.ask('kingdom_load'), /SIGNED_OUT/, 'the others sign in again'); await until('the advice to go', async () => !(await t.app.locator('#secAdvice').innerText()).includes('second key'));
-    await act(t, 'safety'); await shows(t, '.srow.yes', 'Second key'); await press(t, 'appoff'); await press(t, 'appoff'); await t.page.waitForTimeout(300); if (await t.count('.lockov')) await t.pin(); await toast(t, 'The second key is gone'); assert.deepEqual(await g.d.sql('select 1 from auth.mfa_factors where user_id = $1', [g.user]), []); await press(t, 'close');
+    await act(t, 'safety'); await shows(t, '.srow.yes', 'Second key'); await pressTwice(t, 'appoff'); await t.page.waitForTimeout(300); if (await t.count('.lockov')) await t.pin(); await toast(t, 'The second key is gone'); assert.deepEqual(await g.d.sql('select 1 from auth.mfa_factors where user_id = $1', [g.user]), []); await press(t, 'close');
   });
 
   const PHONE = `window.done = []; const sub = { unsubscribe: async () => { done.push('off'); return true; }, toJSON: () => ({ endpoint: 'https://web.push.apple.com/' + location.host + Math.floor(performance.now() * 1000), keys: { p256dh: 'B'.repeat(87), auth: 'a'.repeat(22) } }) }, pm = { on: null, getSubscription: async () => pm.on, subscribe: async o => { done.push(o.applicationServerKey.length); return pm.on = sub; } };
@@ -53,13 +53,13 @@ describe('safety', { concurrency: 4 }, () => {
   });
 
   app('something big asks for the PIN again. Without it nothing happens', { size: 'small' }, async (t, g) => {
-    await t.enter(); await t.act('month', '2026-09').click(); await t.act('edit', '2026-09').click(); await press(t, 'wipe'); await press(t, 'wipe'); await shows(t, '.lockov h2', 'Your PIN once more'); await healthy(t, 'PIN again'); await t.$('.lockov [data-k="cancel"]').click(); await formSays(t, 'Nothing was changed.'); assert.ok((await months(g))['2026-09']);
-    await press(t, 'wipe'); await t.page.waitForTimeout(300); if (!(await t.count('.lockov'))) await press(t, 'wipe'); await again(t, '000001'); await shows(t, '.lockov .err', 'Wrong PIN. 4 tries left.'); assert.ok((await months(g))['2026-09']); await t.pin(); await toast(t, 'September deleted'); assert.equal((await months(g))['2026-09'], undefined);
+    await t.enter(); await t.act('month', '2026-09').click(); await t.act('edit', '2026-09').click(); await pressTwice(t, 'wipe'); await shows(t, '.lockov h2', 'Your PIN once more'); await healthy(t, 'PIN again'); await t.$('.lockov [data-k="cancel"]').click(); await formSays(t, 'Nothing was changed.'); assert.ok((await months(g))['2026-09']);
+    await pressTwice(t, 'wipe'); await again(t, '000001'); await shows(t, '.lockov .err', 'Wrong PIN. 4 tries left.'); assert.ok((await months(g))['2026-09']); await t.pin(); await toast(t, 'September deleted'); assert.equal((await months(g))['2026-09'], undefined);
   });
 
   app('an earlier day comes back, and that can be undone', {}, async (t, g) => {
     await t.enter(); const before = (await g.open()).raw; await g.save({ months: { '2026-08': null }, gone: before.entries.map(e => e.id) }); await t.act('refresh').click(); await t.quiet(); await t.act('settings').click(); await t.$('details[data-sec="data"] summary').click(); await press(t, 'days'); await shows(t, '.day', 'Before a big change'); await healthy(t, 'earlier days');
-    const row = t.$('.day').filter({ hasText: 'Before a big change' }).first().locator('button'); await row.click(); await row.click(); await again(t); await toast(t, 'That day is back'); const after = (await g.open()).raw; assert.deepEqual([after.months, after.entries, after.settings], [before.months, before.entries, before.settings]);
+    const row = t.$('.day').filter({ hasText: 'Before a big change' }).first().locator('button'); await tapTwice(row); await again(t); await toast(t, 'That day is back'); const after = (await g.open()).raw; assert.deepEqual([after.months, after.entries, after.settings], [before.months, before.entries, before.settings]);
     assert.equal((await g.ask('kingdom_safety')).copies.filter(c => c.why === 'before').length, 2, 'what was there before going back is kept too'); while (await t.count('.ov')) await press(t, 'close');
   });
 

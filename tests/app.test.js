@@ -5,7 +5,7 @@
 'use strict';
 const { describe, after } = require('node:test'), assert = require('node:assert/strict');
 const { cloud, PIN } = require('./cloud.js'), { closeBrowser } = require('./browser.js'), { sample, typeIn } = require('./sample.js');
-const { letIn, rs, until, shows, toast, server, names, healthy, app, fill, press, formSays, formGone } = require('./steps.js');
+const { pressTwice, letIn, rs, until, shows, toast, server, names, healthy, app, fill, press, formSays, formGone } = require('./steps.js');
 
 const box = (t, f) => t.$(`.login [data-f="${f}"]`), go = t => t.$('.login button[type="submit"]').click(), says = (t, words) => shows(t, '.lock .err', words);
 const signIn = async (t, email, password, code) => { await box(t, 'email').fill(email); await box(t, 'password').fill(password); if (code !== undefined) await box(t, 'code').fill(code); await go(t); };
@@ -71,7 +71,7 @@ describe('login', { concurrency: 4 }, () => {
   });
 
   app('signing out leaves nothing of yours behind, but this device stays known', {}, async (t, g) => {
-    await t.enter(); await t.act('settings').click(); await t.$('details[data-sec="app"] summary').click(); await press(t, 'out'); await shows(t, '.ov [data-do="out"]', 'Tap again to sign out'); await press(t, 'out');
+    await t.enter(); await t.act('settings').click(); await t.$('details[data-sec="app"] summary').click(); await press(t, 'out'); await shows(t, '.ov [data-do="out"]', 'Tap again to sign out'); await pressTwice(t, 'out');
     await shows(t, '.login', 'You do this once on this device'); assert.equal(await t.count('#secTop'), 0); assert.equal((await t.app.locator('#app').innerHTML()), '');
     assert.ok(!(await t.app.evaluate(() => Object.keys(localStorage))).includes('bk-login'));
     await t.page.reload(); await shows(t, '.login h2', 'My Finance Kingdom'); await signIn(t, g.email, g.password); await shows(t, '.lock h2', 'Enter your PIN'); await t.enter(); await seen(t, g);
@@ -183,7 +183,7 @@ describe('a database from before, where nobody has pasted the new setup.sql yet'
   for (const [name, first] of [['the second', false], ['the very first', true]]) app(`${name} version: everything from before goes on, and the app says what to do`, { g: before(first), size: first ? 'phone' : 'mac' }, async (t, g) => {
     if (first) { await g.open(); await g.d.sql(`update kingdom_private.pins set hash = extensions.crypt('2468', extensions.gen_salt('bf', 4)), kind = '4' where owner = $1`, [g.user]); await t.page.reload(); await until('four places', async () => (await t.count('.dots i')) === 4); await t.pin('2468'); await t.quiet(); g.open = async () => { const raw = await g.ask('kingdom_load'); return { state: require('../public/rules.js').state(raw, g.clock.ms), raw }; }; } else await t.enter();
     await seen(t, g); await shows(t, '#secAdvice', first ? 'Your database needs the newest version' : 'Your database can do more'); await healthy(t, 'old database'); await t.act('add').click(); await fill(t, { a: '12', n: 'Pen' }); await press(t, 'save'); await toast(t, '₹12 added'); await formGone(t);
-    await t.act('month', '2026-09').click(); await t.act('edit', '2026-09').click(); await press(t, 'wipe'); await g.d.sql(`update kingdom_private.doors set sure = now() + interval '1 hour' where owner = $1`, [g.user]); /* an older database asks for no PIN here */ await press(t, 'wipe'); await toast(t, 'September deleted'); assert.equal(await t.count('.lockov'), 0);
+    await t.act('month', '2026-09').click(); await t.act('edit', '2026-09').click(); await g.d.sql(`update kingdom_private.doors set sure = now() + interval '1 hour' where owner = $1`, [g.user]); /* an older database asks for no PIN here */ await pressTwice(t, 'wipe'); await toast(t, 'September deleted'); assert.equal(await t.count('.lockov'), 0);
   });
 });
 

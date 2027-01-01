@@ -46,6 +46,8 @@ const app = (name, opt, f) => it(name, { skip: !ready && 'Playwright is not inst
 /** Fills the form that is on top. */
 const fill = async (t, fields) => { for (const f of Object.keys(fields)) await t.app.locator('.ov').last().locator(`[data-f="${f}"]`).first().fill(fields[f]); };
 const press = (t, what, arg) => t.app.locator('.ov').last().locator(`[data-do="${what}"]${arg === undefined ? '' : `[data-arg="${arg}"]`}`).first().click();
+/** Two taps in one go, or only the second one when the button asks "Tap again" already. The app waits four seconds for it, and a busy machine can need longer for a single step. */
+const tapTwice = b => b.evaluate(async e => { if (!e.dataset.sure) { e.click(); for (let i = 0; i < 20; i++) await null; } e.click(); }), pressTwice = (t, what) => tapTwice(t.app.locator('.ov').last().locator(`[data-do="${what}"]`).first());
 const formSays = (t, words) => shows(t, '.ov .sfoot .err', words);
 const formGone = async t => until('the form to close', async () => !(await t.count('.ov')));
 
@@ -76,4 +78,4 @@ async function everyForm(t, look) {
   }
 }
 
-module.exports = { PIN, letIn, again, everyForm, rs, until, shows, toast, server, names, healthy, app, fill, press, formSays, formGone };
+module.exports = { PIN, letIn, again, turn, done, tapTwice, pressTwice, everyForm, rs, until, shows, toast, server, names, healthy, app, fill, press, formSays, formGone };
